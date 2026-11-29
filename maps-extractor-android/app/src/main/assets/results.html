@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Results</title>
+<style>
+:root{--bg:#fff;--surface:#f1f3f4;--line:#dadce0;--ink:#1f1f1f;--muted:#5f6368;--accent:#1a73e8;--accent-ink:#fff;--warn:#d93025;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#131314;--surface:#1f1f1f;--line:#3c4043;--ink:#e3e3e3;--muted:#9aa0a6;--accent:#8ab4f8;--accent-ink:#0b1b33;--warn:#f28b82;color-scheme:dark}}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,Roboto,sans-serif;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
+header h1{flex:1;font-size:19px;margin:0}
+.back{border:0;background:none;color:var(--ink);font-size:22px;padding:4px 10px;line-height:1}
+.top{padding:12px 14px 0;display:grid;gap:10px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:var(--surface);border-radius:12px;padding:10px 6px;text-align:center}
+.stat b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--muted)}
+input[type=search],select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--muted);font-size:14px}
+.row label{display:flex;align-items:center;gap:6px}
+.row input{width:18px;height:18px}
+ul{list-style:none;margin:8px 0 0;padding:0;flex:1;overflow-y:auto;border-top:1px solid var(--line)}
+li{display:flex;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+li .l{flex:1;min-width:0}
+li .n{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);text-decoration:none;display:block}
+li .s{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+li .p{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--accent);text-decoration:none;font-size:14px}
+li .p.none{color:var(--muted)}
+.empty{justify-content:center;color:var(--muted);padding:40px 14px;text-align:center}
+footer{border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;background:var(--bg)}
+footer button{font:inherit;font-size:14px;font-weight:600;padding:11px 6px;border-radius:22px;border:1px solid var(--line);background:var(--bg);color:var(--accent)}
+footer button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+footer button:disabled{opacity:.45}
+footer .wide{grid-column:span 3;display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted)}
+footer .wide button{border:0;padding:4px 0;color:var(--warn);font-weight:500;background:none}
+</style>
+</head>
+<body>
+<header>
+  <button class="back" id="back" aria-label="Back">&#8592;</button>
+  <h1>Results</h1>
+</header>
+
+<div class="top">
+  <div class="stats">
+    <div class="stat"><b id="n-all">0</b><span>Places</span></div>
+    <div class="stat"><b id="n-phone">0</b><span>With phone</span></div>
+    <div class="stat"><b id="n-web">0</b><span>With website</span></div>
+  </div>
+  <select id="query"></select>
+  <input id="search" type="search" placeholder="Search name, phone, area, category" autocomplete="off">
+  <div class="row">
+    <span id="count">0 places</span>
+    <label><input id="only-phone" type="checkbox"> Only with phone</label>
+  </div>
+</div>
+
+<ul id="list"></ul>
+
+<footer>
+  <button id="save-csv" class="primary">Save CSV</button>
+  <button id="share-csv">Share CSV</button>
+  <button id="copy">Copy phones</button>
+  <button id="share-vcf">Share vCard</button>
+  <button id="import-vcf">Add to Contacts</button>
+  <button id="share-txt">Share list</button>
+  <div class="wide"><span>Exports use the filters above.</span><button id="clear">Clear all</button></div>
+</footer>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+let places = [];
+
+function load() {
+  try { places = JSON.parse(App.getPlaces()); } catch (e) { places = []; }
+  places.sort((a, b) => (b.scrapedAt || 0) - (a.scrapedAt || 0));
+}
+
+function fillQueries() {
+  const sel = $('query');
+  const cur = sel.value;
+  const counts = {};
+  for (const p of places) { const q = p.query || 'Other'; counts[q] = (counts[q] || 0) + 1; }
+  sel.textContent = '';
+  const add = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); };
+  add('', `All searches (${places.length})`);
+  Object.keys(counts).sort().forEach((q) => add(q, `${q} (${counts[q]})`));
+  sel.value = counts[cur] ? cur : '';
+}
+
+function rows() {
+  let list = places;
+  const q0 = $('query').value;
+  if (q0) list = list.filter((p) => (p.query || 'Other') === q0);
+  if ($('only-phone').checked) list = list.filter((p) => p.phone);
+  const q = $('search').value.trim().toLowerCase();
+  if (q) {
+    const qd = q.replace(/\D/g, '');
+    list = list.filter((p) => [p.name, p.address, p.category, p.website].some((s) => s && s.toLowerCase().includes(q)) ||
+      (qd.length >= 3 && p.phone && p.phone.replace(/\D/g, '').includes(qd)));
+  }
+  return list;
+}
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+function render() {
+  $('n-all').textContent = places.length;
+  $('n-phone').textContent = places.filter((p) => p.phone).length;
+  $('n-web').textContent = places.filter((p) => p.website).length;
+  const list = rows();
+  $('count').textContent = `${list.length} place${list.length === 1 ? '' : 's'}`;
+  const ul = $('list');
+  ul.textContent = '';
+  for (const p of list.slice(0, 500)) {
+    const li = el('li');
+    const l = el('div', 'l');
+    const n = el('a', 'n', p.name || 'Unnamed place');
+    n.href = p.url || '#';
+    const sub = [p.category, p.rating && `★ ${p.rating}${p.reviews ? ` (${p.reviews})` : ''}`, p.address].filter(Boolean).join(' · ');
+    l.append(n, el('div', 's', sub || ' '));
+    let ph;
+    if (p.phone) { ph = el('a', 'p', p.phone); ph.href = 'tel:' + p.phone.replace(/[^\d+]/g, ''); }
+    else ph = el('span', 'p none', '—');
+    li.append(l, ph);
+    ul.appendChild(li);
+  }
+  if (list.length > 500) ul.appendChild(el('li', 'empty', `+ ${list.length - 500} more (all included in exports)`));
+  if (!list.length) ul.appendChild(el('li', 'empty', places.length ? 'Nothing matches the filters.' : 'No places yet. Go back, search on Google Maps and tap Start.'));
+  for (const id of ['save-csv', 'share-csv', 'copy', 'share-vcf', 'import-vcf', 'share-txt']) $(id).disabled = !list.length;
+  $('clear').disabled = !places.length;
+}
+
+window.refresh = () => { load(); fillQueries(); render(); };
+
+// ---------- exports ----------
+
+function csvCell(v) {
+  let s = v == null ? '' : String(v);
+  if (/^[=@\t\r]/.test(s) || /^[+\-][^\d\s(]/.test(s)) s = "'" + s;
+  return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function fileBase() {
+  const qs = [...new Set(rows().map((p) => p.query).filter(Boolean))];
+  const label = qs.length === 1 ? qs[0] : 'google-maps-places';
+  const safe = label.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 50) || 'places';
+  const d = new Date();
+  const stamp = d.toISOString().slice(0, 10) + '-' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0');
+  return `${safe}-${stamp}`;
+}
+const COLUMNS = [['Name', 'name'], ['Phone', 'phone'], ['Website', 'website'], ['Address', 'address'], ['Category', 'category'],
+  ['Rating', 'rating'], ['Reviews', 'reviews'], ['Plus Code', 'plusCode'], ['Latitude', 'lat'], ['Longitude', 'lng'],
+  ['Google Maps URL', 'url'], ['Search', 'query']];
+function csv() {
+  const lines = [COLUMNS.map((c) => c[0]).join(',')];
+  for (const p of rows()) lines.push(COLUMNS.map(([, k]) => csvCell(p[k])).join(','));
+  return '\ufeff' + lines.join('\r\n');
+}
+function vEsc(s) { return String(s).replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/[,;]/g, (m) => '\\' + m); }
+function vcf() {
+  return rows().filter((p) => p.phone).map((p) => [
+    'BEGIN:VCARD', 'VERSION:3.0', 'FN:' + vEsc(p.name), 'N:;' + vEsc(p.name) + ';;;', 'ORG:' + vEsc(p.name),
+    'TEL;TYPE=WORK:' + p.phone.replace(/[^\d+]/g, ''),
+    p.website ? 'URL:' + p.website : '', p.address ? 'ADR;TYPE=WORK:;;' + vEsc(p.address) + ';;;;' : '',
+    p.category ? 'NOTE:' + vEsc(p.category) : '', 'END:VCARD',
+  ].filter(Boolean).join('\r\n')).join('\r\n') + '\r\n';
+}
+function txt() {
+  return rows().map((p) => [p.name, p.phone, p.address].filter(Boolean).join(' | ')).join('\n');
+}
+
+$('save-csv').onclick = () => App.save(fileBase() + '.csv', 'text/csv', csv());
+$('share-csv').onclick = () => App.share(fileBase() + '.csv', 'text/csv', csv());
+$('share-vcf').onclick = () => App.share(fileBase() + '.vcf', 'text/x-vcard', vcf());
+$('import-vcf').onclick = () => App.openFile(fileBase() + '.vcf', 'text/x-vcard', vcf());
+$('share-txt').onclick = () => App.share(fileBase() + '.txt', 'text/plain', txt());
+$('copy').onclick = () => {
+  const nums = [...new Set(rows().map((p) => p.phone).filter(Boolean))];
+  App.copy(nums.join('\n'), `Copied ${nums.length} phone numbers`);
+};
+$('clear').onclick = () => App.clearAll();
+$('back').onclick = () => App.close();
+$('search').oninput = render;
+$('only-phone').onchange = render;
+$('query').onchange = render;
+
+refresh();
+}
+</script>
+</body>
+</html>
