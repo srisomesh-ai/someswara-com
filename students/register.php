@@ -10,6 +10,7 @@ header('X-Frame-Options: DENY');
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Student registration | <?= $org ?></title>
+<link rel="icon" type="image/png" href="assets/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <style>
@@ -32,11 +33,12 @@ textarea{min-height:70px;resize:vertical}
 button{font:inherit;width:100%;min-height:52px;border-radius:10px;border:none;background:var(--accent);color:#fff;font-weight:700;font-size:16px;cursor:pointer}
 .hide{display:none!important}
 .hp{position:absolute;left:-9999px}
+.brand{display:flex;align-items:center;gap:14px}.brand img{height:58px;width:auto;flex:none;border-radius:10px}.brand h1,.brand p{margin:0}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div><h1><?= $org ?></h1><p class="hint">Student registration · <a href="welcome.php" style="color:var(--accent)">About us</a></p></div>
+  <div class="brand"><img src="assets/logo-mark.png" alt=""><div><h1><?= $org ?></h1><p class="hint">Student registration · <a href="welcome.php" style="color:var(--accent)">About us</a></p></div></div>
 <?php if (!$open): ?>
   <div class="card"><h2>Registration is closed right now</h2><p class="hint">Please check back later.</p></div>
 <?php else: ?>
