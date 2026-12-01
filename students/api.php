@@ -14,7 +14,8 @@ function out($data, int $code = 200): void {
 function fail(string $msg, int $code = 400): void { out(['error' => $msg], $code); }
 
 // Anything that changes data must be a POST sent by our own pages (the custom header blocks cross-site forms).
-$writes = ['setup', 'login', 'logout', 'save_student', 'delete_student', 'add_record', 'delete_record', 'save_settings', 'register', 'change_password'];
+$writes = ['setup', 'login', 'logout', 'save_student', 'delete_student', 'add_record', 'delete_record', 'save_settings', 'register', 'change_password', 'suggest',
+    'review_settings', 'review_newkey', 'suggestion_apply', 'suggestion_dismiss', 'override_remove'];
 if (in_array($action, $writes, true)) {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || ($_SERVER['HTTP_X_STU'] ?? '') !== '1') fail('Bad request.', 400);
 }
@@ -79,6 +80,29 @@ if ($action === 'register') {
     $st['consent_by'] = $minor ? 'Guardian: ' . clean((string)$p['guardian_name'], 100) : 'Self: ' . $st['name'];
     with_students(function (&$all) use ($st) { $all[] = $st; });
     out(['ok' => true]);
+}
+
+// A reviewer with the private link suggests new wording for one piece of text on the welcome page.
+if ($action === 'suggest') {
+    if (!review_key_ok((string)($_GET['rk'] ?? ''))) fail('This review link is not valid any more. Please ask for a new link.', 403);
+    $key = preg_replace('/[^a-z0-9]/', '', (string)($_POST['key'] ?? ''));
+    $orig = clean((string)($_POST['original'] ?? ''), 2000);
+    $text = clean((string)($_POST['text'] ?? ''), 2000);
+    $note = clean((string)($_POST['note'] ?? ''), 1000);
+    if ($key === '' || ($text === '' && $note === '')) fail('Please type the new wording or a note.');
+    $list = read_json('suggestions.json');
+    if (count($list) >= 3000) fail('Too many suggestions are waiting. Please ask the team to review them first.', 429);
+    $sg = ['id' => new_id(), 'key' => $key, 'original' => $orig, 'text' => $text, 'note' => $note, 'time' => time(), 'status' => 'new'];
+    $live = !empty(settings()['review_direct']) && $text !== '' && $text !== $orig;
+    if ($live) {
+        $o = read_json('content.json');
+        $o[$key] = ['text' => $text, 'original' => $orig, 'time' => time()];
+        write_json('content.json', $o);
+        $sg['status'] = 'applied';
+    }
+    array_unshift($list, $sg);
+    write_json('suggestions.json', $list);
+    out(['ok' => true, 'live' => $live]);
 }
 
 // ---------- admin only from here ----------
@@ -146,6 +170,59 @@ if ($action === 'delete_record') {
         foreach ($all as &$s) if (($s['id'] ?? '') === $id)
             $s['records'] = array_values(array_filter($s['records'], fn($r) => ($r['id'] ?? '') !== $rid));
     });
+    out(['ok' => true]);
+}
+
+// ---------- website edits (review link, suggestions, live text changes) ----------
+if ($action === 'review_info') {
+    review_key();
+    $s = settings();
+    out(['review_key' => $s['review_key'], 'review_direct' => !empty($s['review_direct']),
+        'suggestions' => array_slice(read_json('suggestions.json'), 0, 300), 'overrides' => read_json('content.json')]);
+}
+if ($action === 'review_settings') {
+    $s = settings();
+    $s['review_direct'] = !empty($_POST['direct']) && $_POST['direct'] !== '0';
+    write_json('settings.json', $s);
+    out(['ok' => true]);
+}
+if ($action === 'review_newkey') {
+    $s = settings();
+    $s['review_key'] = bin2hex(random_bytes(12));
+    write_json('settings.json', $s);
+    out(['ok' => true]);
+}
+if ($action === 'suggestion_apply' || $action === 'suggestion_dismiss') {
+    $id = (string)($_POST['id'] ?? '');
+    $list = read_json('suggestions.json');
+    $found = false;
+    foreach ($list as &$sg) {
+        if (($sg['id'] ?? '') !== $id) continue;
+        $found = true;
+        if ($action === 'suggestion_dismiss') { $sg['status'] = 'dismissed'; break; }
+        $text = clean((string)($_POST['text'] ?? $sg['text']), 2000);
+        if ($text === '') fail('There is no new wording to apply.');
+        $o = read_json('content.json');
+        $o[$sg['key']] = ['text' => $text, 'original' => $sg['original'], 'time' => time()];
+        write_json('content.json', $o);
+        $sg['text'] = $text;
+        $sg['status'] = 'applied';
+        break;
+    }
+    unset($sg);
+    if (!$found) fail('Suggestion not found.', 404);
+    write_json('suggestions.json', $list);
+    out(['ok' => true]);
+}
+if ($action === 'override_remove') {
+    $key = (string)($_POST['key'] ?? '');
+    $o = read_json('content.json');
+    unset($o[$key]);
+    write_json('content.json', $o);
+    $list = read_json('suggestions.json');
+    foreach ($list as &$sg) if (($sg['key'] ?? '') === $key && ($sg['status'] ?? '') === 'applied') $sg['status'] = 'undone';
+    unset($sg);
+    write_json('suggestions.json', $list);
     out(['ok' => true]);
 }
 

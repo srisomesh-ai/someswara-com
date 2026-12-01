@@ -24,6 +24,7 @@ button{cursor:pointer}
 .field label{font-size:13px;font-weight:600;color:var(--muted)}
 .field input,.field select,.field textarea{min-height:42px;padding:8px 11px;border-radius:8px;border:1px solid var(--line2);background:#fff;width:100%}
 .field textarea{min-height:70px;resize:vertical}
+.card>.field{flex:none}
 .grid{display:flex;flex-wrap:wrap;gap:12px}
 .hint{font-size:13px;color:var(--muted)}
 .err{font-size:14px;color:var(--bad);font-weight:600;min-height:18px}
@@ -89,6 +90,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
       <button data-page="list">All students</button>
       <button data-page="pending">New sign-ups <span class="count hide" id="pendCount"></span></button>
       <button data-page="best">Best candidates</button>
+      <button data-page="edits">Website edits <span class="count hide" id="sugCount"></span></button>
       <button data-page="settings">Settings</button>
       <button id="logout">Log out</button>
     </nav>
@@ -145,13 +147,14 @@ async function reload() {
   document.title = DATA.settings.org_name + ' | Admin';
   const p = DATA.students.filter(s => s.status === 'pending').length;
   $('#pendCount').textContent = p; $('#pendCount').classList.toggle('hide', !p);
+  api('review_info').then(r => { const n = r.suggestions.filter(x => x.status === 'new').length; $('#sugCount').textContent = n; $('#sugCount').classList.toggle('hide', !n); }).catch(() => {});
 }
 
 document.querySelectorAll('.nav [data-page]').forEach(b => b.onclick = () => go(b.dataset.page));
 function go(page, arg) {
   PAGE = page;
   document.querySelectorAll('.nav [data-page]').forEach(b => b.classList.toggle('on', b.dataset.page === page));
-  ({dash, list: () => listPage('list'), pending: () => listPage('pending'), best: () => listPage('best'), settings: settingsPage, student: studentPage, edit: editPage})[page](arg);
+  ({dash, list: () => listPage('list'), pending: () => listPage('pending'), best: () => listPage('best'), settings: settingsPage, edits: editsPage, student: studentPage, edit: editPage})[page](arg);
   window.scrollTo(0, 0);
 }
 
@@ -365,6 +368,50 @@ async function editPage(id) {
     if (!confirm(`Delete ${s.name} and every record? This cannot be undone.`)) return;
     await api('delete_student', {id}); await reload(); go('list');
   };
+}
+
+// ---------- website edits ----------
+async function editsPage() {
+  $('#main').innerHTML = '<div class="hint">Loading…</div>';
+  const d = await api('review_info');
+  const base = location.origin + location.pathname.replace(/[^/]*$/, '');
+  const link = base + 'welcome?review=' + d.review_key;
+  const wa = 'https://wa.me/?text=' + encodeURIComponent('Namaskaram Sir. Please open this link to review the Golden Gates website. Tap the yellow ✏️ next to any text to suggest a change: ' + link);
+  const when = t => new Date(t * 1000).toLocaleString('en-IN', {day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'});
+  const sug = d.suggestions;
+  const open = sug.filter(x => x.status === 'new'), done = sug.filter(x => x.status !== 'new').slice(0, 30);
+  const ovr = Object.entries(d.overrides || {});
+  const card = x => `<div class="card" style="gap:10px" data-id="${esc(x.id)}">
+    <div class="grid" style="justify-content:space-between;align-items:center"><span class="pill ${x.status === 'new' ? 'pending' : x.status === 'applied' ? 'active' : ''}">${x.status === 'new' ? 'new' : x.status === 'applied' ? 'live' : x.status}</span><span class="hint">${when(x.time)}</span></div>
+    <div class="hint">${x.status === 'new' ? 'It says now' : 'It said'}:</div><div style="background:#F3F1EA;border-radius:8px;padding:10px 12px">${esc(x.original)}</div>
+    ${x.text ? `<div class="hint">Suggested wording${x.status === 'new' ? ' (you can edit before applying)' : ''}:</div>
+      ${x.status === 'new' ? `<div class="field"><textarea data-t>${esc(x.text)}</textarea></div>` : `<div style="background:#FFF6E0;border-radius:8px;padding:10px 12px"><b>${esc(x.text)}</b></div>`}` : ''}
+    ${x.note ? `<div class="hint">Note: <b style="color:var(--text)">${esc(x.note)}</b></div>` : ''}
+    ${x.status === 'new' ? `<div class="grid">${x.text ? '<button class="btn btn-p" data-apply>Apply to website</button>' : ''}<button class="btn" data-dismiss>${x.text ? 'Dismiss' : 'Mark as done'}</button></div>` : ''}
+  </div>`;
+  $('#main').innerHTML = `
+    <div class="head"><div><h1>Website edits</h1><div class="sub">Sir can suggest wording changes on the welcome page from his phone, and you apply them here.</div></div></div>
+    <div class="card"><h2>1 · Send this private link to Sir</h2>
+      <p class="hint">On this link, a yellow ✏️ appears next to every piece of text. He taps it, types or speaks the new wording, and taps Send. Keep the link private: anyone with it can send suggestions.</p>
+      <div class="field"><input id="rvLink" readonly value="${esc(link)}"></div>
+      <div class="grid"><button class="btn" id="rvCopy">Copy link</button><a class="btn btn-p" style="display:inline-flex;align-items:center;text-decoration:none" target="_blank" href="${esc(wa)}">Send on WhatsApp</a><button class="btn btn-d" id="rvNew">Make a new link (old one stops)</button></div>
+      <div class="field" style="max-width:420px"><label>When Sir sends a change</label><select id="rvDirect"><option value="0" ${d.review_direct ? '' : 'selected'}>Wait for my approval (recommended)</option><option value="1" ${d.review_direct ? 'selected' : ''}>Go live on the website immediately</option></select></div>
+    </div>
+    <div class="card"><h2>2 · New suggestions (${open.length})</h2>${open.length ? '' : '<div class="hint">Nothing waiting. New suggestions from Sir appear here.</div>'}</div>
+    <div id="openList" style="display:flex;flex-direction:column;gap:12px">${open.map(card).join('')}</div>
+    <div class="card"><h2>3 · Live text changes (${ovr.length})</h2>
+      ${ovr.length ? ovr.map(([k, v]) => `<div class="grid" style="justify-content:space-between;align-items:flex-start;border-top:1px solid var(--line);padding-top:10px"><div style="flex:1 1 300px"><div class="hint">Was: ${esc(v.original)}</div><div><b>Now: ${esc(v.text)}</b></div></div><button class="btn btn-sm" data-undo="${esc(k)}">Undo</button></div>`).join('') : '<div class="hint">No changes yet. The welcome page shows its original text.</div>'}
+      <a class="hint" href="welcome" target="_blank">Open the welcome page ↗</a></div>
+    ${done.length ? `<div class="card"><h2>Earlier suggestions</h2></div><div style="display:flex;flex-direction:column;gap:12px">${done.map(card).join('')}</div>` : ''}`;
+  $('#rvCopy').onclick = async () => { try { await navigator.clipboard.writeText(link); $('#rvCopy').textContent = 'Copied ✓'; } catch { $('#rvLink').select(); } };
+  $('#rvNew').onclick = async () => { if (!confirm('Make a new link? The old link will stop working, and you will need to send Sir the new one.')) return; await api('review_newkey', {}); editsPage(); };
+  $('#rvDirect').onchange = async e => { await api('review_settings', {direct: e.target.value}); };
+  $('#main').querySelectorAll('[data-apply]').forEach(b => b.onclick = async () => {
+    const c = b.closest('[data-id]'); await api('suggestion_apply', {id: c.dataset.id, text: c.querySelector('[data-t]').value}); await reload(); editsPage(); });
+  $('#main').querySelectorAll('[data-dismiss]').forEach(b => b.onclick = async () => {
+    await api('suggestion_dismiss', {id: b.closest('[data-id]').dataset.id}); await reload(); editsPage(); });
+  $('#main').querySelectorAll('[data-undo]').forEach(b => b.onclick = async () => {
+    if (!confirm('Undo this change? The original text comes back.')) return; await api('override_remove', {key: b.dataset.undo}); editsPage(); });
 }
 
 // ---------- settings ----------

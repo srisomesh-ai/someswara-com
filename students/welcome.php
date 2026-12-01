@@ -628,5 +628,105 @@ document.querySelectorAll('.rv').forEach(el => io ? io.observe(el) : el.classLis
 // The gate doors open once the page has loaded.
 addEventListener('load', () => document.getElementById('gate').classList.add('loaded'));
 </script>
+<?php
+// Text changes made from the admin "Website edits" page, and the CEO's review mode (?review=private-key).
+$ggOvr = text_overrides();
+$ggRk = (string)($_GET['review'] ?? '');
+$ggReview = review_key_ok($ggRk);
+?>
+<script>
+(function () {
+  const OVR = <?= json_encode((object)$ggOvr, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+  const RK = <?= $ggReview ? json_encode($ggRk) : 'null' ?>;
+  const SEL = 'h1,h2,h3,p,li,summary,.eyebrow,.when,.pillar b,.pillar span,.pi b,.pi span,.gp b,.gp span,.country b,.country span,.badge,.btn,.who span,.tg';
+  const norm = s => s.replace(/\s+/g, ' ').trim();
+  const hash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return 't' + (h >>> 0).toString(36); };
+  // Each piece of text gets a key from its original wording, so a saved change finds its place again.
+  const els = [...document.querySelectorAll(SEL)].filter(el => !el.closest('svg,#nav,footer,[aria-hidden="true"]') && norm(el.textContent));
+  function setText(el, t) {
+    const svgs = [...el.children].filter(c => c.tagName.toLowerCase() === 'svg');
+    const first = el.firstChild && el.firstChild.nodeType === 1 && el.firstChild.tagName.toLowerCase() === 'svg';
+    el.textContent = t;
+    svgs.forEach(s => first ? el.prepend(s) : el.append(s));
+  }
+  els.forEach(el => {
+    el.dataset.orig = norm(el.textContent);
+    el.dataset.ek = hash(el.dataset.orig);
+    if (OVR[el.dataset.ek] != null) setText(el, OVR[el.dataset.ek]);
+  });
+  if (!RK) return;
+
+  // ---------- review mode ----------
+  const css = document.createElement('style');
+  css.textContent = `
+  .gg-pen{display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;margin:0 0 0 10px;vertical-align:middle;border-radius:50%;border:2px solid #08091A;background:#FFD54A;font-size:20px;line-height:1;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35);font-family:system-ui;letter-spacing:0;padding:0;position:relative;z-index:5}
+  .gg-done{outline:3px dashed #FFD54A;outline-offset:6px;border-radius:6px}
+  .gg-bar{position:fixed;left:12px;right:12px;bottom:12px;z-index:9998;background:#08091A;color:#fff;border:2px solid #FFD54A;border-radius:18px;padding:14px 18px;font:600 18px/1.4 Inter,system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.4);display:flex;gap:12px;align-items:center}
+  .gg-bar b{color:#FFD54A}
+  .gg-ov{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
+  .gg-sh{background:#fff;color:#111;width:100%;max-width:620px;border-radius:24px 24px 0 0;padding:22px 20px 26px;font:18px/1.45 Inter,system-ui,sans-serif;max-height:92vh;overflow:auto}
+  .gg-sh h3{font:800 24px/1.2 Inter,system-ui,sans-serif;margin:0 0 12px;color:#08091A}
+  .gg-sh label{display:block;font-weight:700;margin:14px 0 6px;font-size:17px}
+  .gg-now{background:#F3F1EA;border-radius:12px;padding:12px 14px;color:#444;font-size:17px}
+  .gg-sh textarea{width:100%;box-sizing:border-box;font:20px/1.45 Inter,system-ui,sans-serif;padding:12px 14px;border:2px solid #C9C9C3;border-radius:12px;color:#111;background:#fff}
+  .gg-tip{font-size:15px;color:#666;margin-top:8px}
+  .gg-btns{display:flex;gap:12px;margin-top:18px}
+  .gg-btns button{flex:1;min-height:58px;border-radius:14px;font:800 20px Inter,system-ui,sans-serif;cursor:pointer}
+  .gg-send{background:#F5B841;border:none;color:#08091A}
+  .gg-cancel{background:#fff;border:2px solid #C9C9C3;color:#333}
+  .gg-err{color:#B3261E;font-weight:700;margin-top:10px}
+  body{padding-bottom:110px}`;
+  document.head.appendChild(css);
+  let sent = 0;
+  const bar = document.createElement('div');
+  bar.className = 'gg-bar';
+  bar.innerHTML = '<span style="font-size:28px">✏️</span><span><b>Review mode.</b> Tap a yellow ✏️ next to any text to suggest a change. <span id="gg-count"></span></span>';
+  document.body.appendChild(bar);
+  const addPen = el => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'gg-pen'; b.textContent = '✏️'; b.title = 'Suggest a change';
+    b.onclick = e => { e.preventDefault(); e.stopPropagation(); openSheet(el); };
+    el.appendChild(b);
+  };
+  const current = el => norm([...el.childNodes].filter(n => !(n.nodeType === 1 && n.classList.contains('gg-pen'))).map(n => n.textContent).join(''));
+  els.forEach(addPen);
+  function openSheet(el) {
+    const ov = document.createElement('div');
+    ov.className = 'gg-ov';
+    ov.innerHTML = `<div class="gg-sh" role="dialog" aria-modal="true">
+      <h3>Suggest a change</h3>
+      <label>It says now:</label><div class="gg-now"></div>
+      <label for="gg-t">Change it to:</label><textarea id="gg-t" rows="5"></textarea>
+      <div class="gg-tip">Tip: tap the 🎤 microphone on your keyboard to speak instead of typing.</div>
+      <label for="gg-n">Note for the team (optional):</label><textarea id="gg-n" rows="2" placeholder="For example: make this shorter, or add Telugu"></textarea>
+      <div class="gg-err"></div>
+      <div class="gg-btns"><button type="button" class="gg-cancel">Cancel</button><button type="button" class="gg-send">Send ✓</button></div></div>`;
+    ov.querySelector('.gg-now').textContent = current(el);
+    const t = ov.querySelector('#gg-t'); t.value = current(el);
+    ov.querySelector('.gg-cancel').onclick = () => ov.remove();
+    ov.onclick = e => { if (e.target === ov) ov.remove(); };
+    ov.querySelector('.gg-send').onclick = async () => {
+      const btn = ov.querySelector('.gg-send'), err = ov.querySelector('.gg-err');
+      const fd = new FormData();
+      fd.append('key', el.dataset.ek); fd.append('original', el.dataset.orig);
+      fd.append('text', t.value.trim() === current(el) ? '' : t.value.trim()); fd.append('note', ov.querySelector('#gg-n').value.trim());
+      if (!fd.get('text') && !fd.get('note')) { err.textContent = 'Please change the wording or write a note.'; return; }
+      btn.disabled = true; btn.textContent = 'Sending…'; err.textContent = '';
+      try {
+        const r = await fetch('api.php?action=suggest&rk=' + encodeURIComponent(RK), {method: 'POST', headers: {'X-Stu': '1'}, body: fd});
+        const j = await r.json();
+        if (j.error) throw new Error(j.error);
+        if (j.live) { setText(el, fd.get('text')); addPen(el); }
+        el.classList.add('gg-done');
+        sent++;
+        document.getElementById('gg-count').textContent = sent + (sent === 1 ? ' change sent' : ' changes sent') + (j.live ? ' (live now)' : ' to the team') + '. Thank you!';
+        ov.remove();
+      } catch (e) { err.textContent = e.message || 'Could not send. Please try again.'; btn.disabled = false; btn.textContent = 'Send ✓'; }
+    };
+    document.body.appendChild(ov);
+    setTimeout(() => t.focus(), 50);
+  }
+})();
+</script>
 </body>
 </html>
