@@ -89,6 +89,19 @@ function review_key_ok(string $rk): bool {
 }
 // Live text changes for the welcome page: key => text.
 function text_overrides(): array {
+    // One-time fix of typos in the wording edits saved on 2026-12-01.
+    if ((settings()['content_fix_v'] ?? 0) < 1 && is_file(DATA_DIR . '/content.json')) {
+        $fix = [
+            'onwards.Show' => 'onwards. Show', 'place ment ,' => 'placement,',
+            'But, we judge byb watching' => 'But we judge by watching', 'chosen,and' => 'chosen, and',
+            'talent . Through ramana' => 'talent. Through Golden Gates', 'the ramana team' => 'the Golden Gates team',
+            'diclosed' => 'disclosed',
+        ];
+        $c = read_json('content.json');
+        foreach ($c as $k => $v) if (is_array($v) && isset($v['text'])) $c[$k]['text'] = preg_replace('/for placements\s*$/', 'for placements.', strtr((string)$v['text'], $fix));
+        write_json('content.json', $c);
+        $s = read_json('settings.json'); $s['content_fix_v'] = 1; write_json('settings.json', $s);
+    }
     $o = [];
     foreach (read_json('content.json') as $k => $v) if (is_array($v) && isset($v['text'])) $o[$k] = (string)$v['text'];
     return $o;
