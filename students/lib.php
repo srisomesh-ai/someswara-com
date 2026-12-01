@@ -69,6 +69,12 @@ const OLD_DEFAULTS = [
 function settings(): array {
     $s = array_merge(DEFAULT_SETTINGS, read_json('settings.json'));
     foreach (OLD_DEFAULTS as $k => $old) if (($s[$k] ?? '') === $old) $s[$k] = DEFAULT_SETTINGS[$k];
+    // One-time switch to the final name "Golden Gates"; later edits in Settings are kept.
+    if (($s['brand_v'] ?? 0) < 2 && is_file(DATA_DIR . '/settings.json')) {
+        $s['org_name'] = DEFAULT_SETTINGS['org_name'];
+        $s['brand_v'] = 2;
+        write_json('settings.json', $s);
+    }
     return $s;
 }
 // Private link that lets a reviewer (the CEO) suggest text changes on the welcome page.

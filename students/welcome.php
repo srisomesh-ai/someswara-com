@@ -30,7 +30,9 @@ header('X-Frame-Options: DENY');
 <meta property="og:title" content="<?= $org ?>: <?= $h($motto) ?>">
 <meta property="og:description" content="<?= $h($set['goal']) ?>">
 <meta name="theme-color" content="#08091A">
-<link rel="icon" href="data:image/svg+xml,<?= rawurlencode('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#F5B841"/><g transform="translate(4 4) scale(.75)" fill="none" stroke="#08091A" stroke-width="3" stroke-linecap="round"><path d="M5 28V14a11 11 0 0 1 22 0v14M3 28h26M16 4v24"/></g></svg>') ?>">
+<link rel="icon" type="image/png" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<meta property="og:image" content="assets/logo-full.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
@@ -72,6 +74,8 @@ section{padding:120px 0;position:relative}
 .logo{display:flex;align-items:center;gap:12px;color:#fff;text-decoration:none;font-family:var(--display);font-weight:800;font-size:19px;letter-spacing:-.02em;min-width:0}
 .logo i{flex:none;width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,var(--gold2),var(--gold));color:var(--ink);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px -6px rgba(245,184,65,.7)}
 .logo i svg{width:24px;height:24px}
+.logo i.mark{background:#fff;width:48px;height:42px;padding:3px 4px;border-radius:11px}
+.logo i.mark img{width:100%;height:100%;object-fit:contain;display:block}
 .logo span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .links{display:flex;gap:30px}
 .links a{color:rgba(255,255,255,.72);text-decoration:none;font-size:15px;font-weight:500;transition:color .2s}
@@ -237,6 +241,7 @@ details p{margin:0 4px 24px;color:var(--muted);font-size:16px;max-width:740px}
 .finalbox:before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(520px 340px at 50% 110%,rgba(245,184,65,.5),transparent 70%),radial-gradient(600px 340px at 50% -10%,rgba(59,91,255,.45),transparent 70%)}
 .finalbox .fg{width:64px;height:64px;margin:0 auto 26px;border-radius:20px;background:linear-gradient(135deg,var(--gold2),var(--gold));color:var(--ink);display:flex;align-items:center;justify-content:center;box-shadow:0 14px 34px -10px rgba(245,184,65,.8)}
 .finalbox .fg svg{width:36px;height:36px}
+.finalbox .fg.mark{width:120px;height:104px;background:#fff;padding:8px 10px;border-radius:24px}.finalbox .fg.mark img{width:100%;height:100%;object-fit:contain}
 .finalbox h2{font-size:clamp(36px,5.4vw,66px);line-height:1.04;max-width:820px;margin:0 auto 20px}
 .finalbox p{color:rgba(255,255,255,.75);font-size:18px;max-width:580px;margin:0 auto 36px}
 footer{background:var(--ink);color:rgba(255,255,255,.55);padding:40px 0;font-size:14px}
@@ -244,6 +249,7 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;align-ite
 footer .logo{font-size:16px}
 footer .logo i{width:32px;height:32px;border-radius:10px}
 footer .logo i svg{width:20px;height:20px}
+footer .logo i.mark{width:40px;height:35px;border-radius:9px}
 footer nav{display:flex;flex-wrap:wrap;gap:22px}
 footer a{text-decoration:none}
 footer a:hover{color:#fff}
@@ -300,7 +306,7 @@ footer a:hover{color:#fff}
 
 <header class="nav" id="nav">
   <div class="wrap">
-    <a class="logo" href="#top"><i><?= $gate ?></i><span><?= $org ?></span></a>
+    <a class="logo" href="#top"><i class="mark"><img src="assets/logo-mark.png" alt=""></i><span><?= $org ?></span></a>
     <nav class="links"><a href="#promise">Our promise</a><a href="#path">Your path</a><a href="#global">Global network</a><a href="#faq">FAQ</a></nav>
     <?php if ($open): ?><a class="btn btn-gold" href="register.php">Join now</a><?php endif; ?>
   </div>
@@ -601,7 +607,7 @@ footer a:hover{color:#fff}
 <section class="final">
   <div class="wrap">
     <div class="finalbox rv">
-      <div class="fg"><?= $gate ?></div>
+      <div class="fg mark"><img src="assets/logo-mark.png" alt="<?= $org ?>"></div>
       <h2>The gate is open.<br><span class="hl">Walk in today.</span></h2>
       <p>Join today, and in <?= $years ?> years we will show you the path to your destiny.</p>
       <?php if ($open): ?><a class="btn btn-gold" href="register.php">Join <?= $org ?> now <?= $arrow ?></a><?php else: ?><p style="margin:0">Admissions open soon.</p><?php endif; ?>
@@ -611,7 +617,7 @@ footer a:hover{color:#fff}
 
 <footer>
   <div class="wrap">
-    <a class="logo" href="#top"><i><?= $gate ?></i><span><?= $org ?></span></a>
+    <a class="logo" href="#top"><i class="mark"><img src="assets/logo-mark.png" alt=""></i><span><?= $org ?></span></a>
     <nav><a href="#promise">Our promise</a><a href="#path">Your path</a><a href="#global">Global network</a><a href="#faq">FAQ</a><?php if ($open): ?><a href="register.php">Join</a><?php endif; ?></nav>
     <span>© <?= date('Y') ?> <?= $org ?></span>
   </div>
