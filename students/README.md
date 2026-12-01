@@ -33,3 +33,13 @@ Trend: latest record score minus the first one.
 - Forgot the password: delete `settings.json` in `students-data` (File Manager) and set up again; students are kept.
 - Clean URLs: `someswara.com/students/welcome` (welcome page: goal, motto, the journey, growth chart) and `someswara.com/students/register` (sign-up form).
 - The motto and goal on the welcome page are edited in Settings → Welcome page.
+
+## Website edits (review link for the CEO)
+- Admin → **Website edits** shows a private link (`welcome?review=KEY`). Send it on WhatsApp.
+- On that link a yellow ✏️ appears next to every piece of text on the welcome page. Tapping it opens a large box to type
+  (or speak, with the keyboard microphone) new wording and a note.
+- Suggestions wait under **New suggestions**: edit if needed, then **Apply to website** or **Dismiss**.
+  The setting "Go live on the website immediately" publishes the reviewer's changes without approval.
+- **Live text changes** lists everything changed, each with **Undo**. "Make a new link" stops the old link.
+- Stored in `content.json` (live changes) and `suggestions.json` in the data folder. A change is matched to its text by
+  the original wording, so if that wording is later changed in the code, the change no longer applies (Undo it).

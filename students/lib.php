@@ -71,6 +71,23 @@ function settings(): array {
     foreach (OLD_DEFAULTS as $k => $old) if (($s[$k] ?? '') === $old) $s[$k] = DEFAULT_SETTINGS[$k];
     return $s;
 }
+// Private link that lets a reviewer (the CEO) suggest text changes on the welcome page.
+function review_key(): string {
+    $s = settings();
+    if (empty($s['review_key'])) { $s['review_key'] = bin2hex(random_bytes(12)); write_json('settings.json', $s); }
+    return $s['review_key'];
+}
+function review_key_ok(string $rk): bool {
+    $k = (string)(settings()['review_key'] ?? '');
+    return $k !== '' && $rk !== '' && hash_equals($k, $rk);
+}
+// Live text changes for the welcome page: key => text.
+function text_overrides(): array {
+    $o = [];
+    foreach (read_json('content.json') as $k => $v) if (is_array($v) && isset($v['text'])) $o[$k] = (string)$v['text'];
+    return $o;
+}
+
 function is_setup(): bool { return !empty(settings()['password_hash']); }
 function new_id(): string { return bin2hex(random_bytes(6)); }
 
