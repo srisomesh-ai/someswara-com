@@ -25,7 +25,6 @@ import android.widget.Toast;
 import org.json.JSONObject;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
@@ -35,7 +34,6 @@ public class MainActivity extends Activity {
 
     private WebView web;
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private File dataFile;
     private String pendingShare = "";
     private ValueCallback<Uri[]> fileCallback;
 
@@ -43,7 +41,6 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        dataFile = new File(getFilesDir(), "candidates.json");
         web = new WebView(this);
         web.setFitsSystemWindows(true);
         setContentView(web);
@@ -97,6 +94,12 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        if (web != null) web.evaluateJavascript("window.reloadData && reloadData()", null);
+    }
+
+    @Override
     public void onBackPressed() {
         web.evaluateJavascript("window.goBack ? goBack() : false", v -> {
             if (!"true".equals(v)) MainActivity.super.onBackPressed();
@@ -138,41 +141,94 @@ public class MainActivity extends Activity {
         Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
     }
 
-    private File writeCache(String name, String content) throws Exception {
+    private File writeCache(String name, byte[] content) throws Exception {
         File dir = new File(getCacheDir(), "exports");
         //noinspection ResultOfMethodCallIgnored
         dir.mkdirs();
         File f = new File(dir, name);
         try (FileOutputStream out = new FileOutputStream(f)) {
-            out.write(content.getBytes(StandardCharsets.UTF_8));
+            out.write(content);
         }
         return f;
+    }
+
+    private void shareBytes(String name, String mime, byte[] content) {
+        try {
+            File f = writeCache(name, content);
+            Uri uri = ExportProvider.uriFor(this, f);
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType(mime);
+            send.putExtra(Intent.EXTRA_STREAM, uri);
+            send.putExtra(Intent.EXTRA_SUBJECT, name);
+            send.setClipData(ClipData.newRawUri(name, uri));
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(send, "Share " + name));
+        } catch (Exception e) {
+            toast("Could not share: " + e.getMessage());
+        }
+    }
+
+    private void saveBytes(String name, String mime, byte[] content) {
+        if (Build.VERSION.SDK_INT < 29) {
+            shareBytes(name, mime, content);
+            return;
+        }
+        try {
+            ContentResolver cr = getContentResolver();
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.Downloads.DISPLAY_NAME, name);
+            v.put(MediaStore.Downloads.MIME_TYPE, mime);
+            v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+            Uri uri = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+            if (uri == null) throw new IllegalStateException("no file");
+            try (OutputStream out = cr.openOutputStream(uri)) {
+                if (out == null) throw new IllegalStateException("no stream");
+                out.write(content);
+            }
+            toast("Saved to Downloads/" + name);
+        } catch (Exception e) {
+            toast("Could not save: " + e.getMessage());
+        }
     }
 
     private final class Bridge {
         @JavascriptInterface
         public String load() {
-            if (!dataFile.exists()) return "[]";
-            try (FileInputStream in = new FileInputStream(dataFile)) {
-                byte[] buf = new byte[(int) dataFile.length()];
-                int off = 0, n;
-                while (off < buf.length && (n = in.read(buf, off, buf.length - off)) > 0) off += n;
-                return new String(buf, 0, off, StandardCharsets.UTF_8);
-            } catch (Exception e) {
-                return "[]";
-            }
+            return CandidateStore.read(MainActivity.this);
         }
 
         @JavascriptInterface
         public void store(String json) {
-            File tmp = new File(dataFile.getPath() + ".tmp");
-            try (FileOutputStream out = new FileOutputStream(tmp)) {
-                out.write(json.getBytes(StandardCharsets.UTF_8));
+            CandidateStore.write(MainActivity.this, json);
+        }
+
+        /** Opens LinkedIn or Google inside the app, with the Save button. */
+        @JavascriptInterface
+        public void browse(String url) {
+            ui.post(() -> {
+                Intent i = new Intent(MainActivity.this, BrowserActivity.class);
+                i.putExtra(BrowserActivity.EXTRA_URL, url);
+                startActivity(i);
+            });
+        }
+
+        @JavascriptInterface
+        public void saveBase64(String name, String mime, String b64) {
+            ui.post(() -> saveBytes(name, mime, android.util.Base64.decode(b64, android.util.Base64.DEFAULT)));
+        }
+
+        @JavascriptInterface
+        public void shareBase64(String name, String mime, String b64) {
+            ui.post(() -> shareBytes(name, mime, android.util.Base64.decode(b64, android.util.Base64.DEFAULT)));
+        }
+
+        @JavascriptInterface
+        public void syncAll(String sheetUrl, String peopleJson) {
+            try {
+                SheetSync.send(sheetUrl, new org.json.JSONArray(peopleJson), (ok, msg) -> ui.post(() -> MainActivity.this.toast(msg)));
             } catch (Exception e) {
-                return;
+                ui.post(() -> MainActivity.this.toast("Could not send: " + e.getMessage()));
             }
-            //noinspection ResultOfMethodCallIgnored
-            tmp.renameTo(dataFile);
         }
 
         @JavascriptInterface
@@ -199,47 +255,12 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void shareFile(String name, String mime, String content) {
-            ui.post(() -> {
-                try {
-                    File f = writeCache(name, content);
-                    Uri uri = ExportProvider.uriFor(MainActivity.this, f);
-                    Intent send = new Intent(Intent.ACTION_SEND);
-                    send.setType(mime);
-                    send.putExtra(Intent.EXTRA_STREAM, uri);
-                    send.putExtra(Intent.EXTRA_SUBJECT, name);
-                    send.setClipData(ClipData.newRawUri(name, uri));
-                    send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                    startActivity(Intent.createChooser(send, "Share " + name));
-                } catch (Exception e) {
-                    toast("Could not share: " + e.getMessage());
-                }
-            });
+            ui.post(() -> shareBytes(name, mime, content.getBytes(StandardCharsets.UTF_8)));
         }
 
         @JavascriptInterface
         public void saveFile(String name, String mime, String content) {
-            ui.post(() -> {
-                if (Build.VERSION.SDK_INT < 29) {
-                    shareFile(name, mime, content);
-                    return;
-                }
-                try {
-                    ContentResolver cr = getContentResolver();
-                    ContentValues v = new ContentValues();
-                    v.put(MediaStore.Downloads.DISPLAY_NAME, name);
-                    v.put(MediaStore.Downloads.MIME_TYPE, mime);
-                    v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
-                    Uri uri = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
-                    if (uri == null) throw new IllegalStateException("no file");
-                    try (OutputStream out = cr.openOutputStream(uri)) {
-                        if (out == null) throw new IllegalStateException("no stream");
-                        out.write(content.getBytes(StandardCharsets.UTF_8));
-                    }
-                    toast("Saved to Downloads/" + name);
-                } catch (Exception e) {
-                    toast("Could not save: " + e.getMessage());
-                }
-            });
+            ui.post(() -> saveBytes(name, mime, content.getBytes(StandardCharsets.UTF_8)));
         }
 
         @JavascriptInterface

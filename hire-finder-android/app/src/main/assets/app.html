@@ -90,9 +90,10 @@ textarea{min-height:84px;resize:vertical}
       <input id="extra" placeholder="e.g. fresher, immediate joiner, ITI">
     </label>
 
+    <button class="btn primary" id="open-li" style="width:100%;margin-bottom:14px">Open LinkedIn in the app</button>
     <div class="h">Open a search</div>
     <div id="searches"></div>
-    <div class="tip">Found someone good? In LinkedIn, tap <b>Share</b> on their profile or post, then choose <b>Hire Finder</b>. They're saved to your Shortlist.</div>
+    <div class="tip">Searches open inside the app. On a profile or #OpenToWork post, tap <b>Save this person</b> at the bottom. Sign in to LinkedIn with email and password the first time (Google sign-in doesn't work inside apps). You can also <b>Share</b> from the LinkedIn app to Hire Finder.</div>
   </section>
 
   <!-- SHORTLIST -->
@@ -105,8 +106,9 @@ textarea{min-height:84px;resize:vertical}
     </div>
     <div class="bar">
       <button class="btn primary" id="add">+ Add person</button>
-      <button class="btn" id="export">Save CSV</button>
-      <button class="btn" id="share-csv">Share CSV</button>
+      <button class="btn" id="xlsx">Download Excel</button>
+      <button class="btn" id="share-xlsx">Share Excel</button>
+      <button class="btn" id="export">CSV</button>
     </div>
     <div class="row" style="margin-bottom:10px">
       <select id="f-status"></select>
@@ -117,6 +119,23 @@ textarea{min-height:84px;resize:vertical}
     <div class="h" style="margin-top:18px">Import your LinkedIn connections</div>
     <p class="muted">In LinkedIn: Settings → Data privacy → Get a copy of your data → Connections. When the email arrives, download the file and choose Connections.csv here.</p>
     <input type="file" id="import" accept=".csv,text/csv,text/comma-separated-values,*/*">
+
+    <div class="h" style="margin-top:22px">Team sheet (optional)</div>
+    <p class="muted">Every phone that has the same sheet link sends its saves to one Google Sheet. Set it up once (steps below), then paste the link on each staff phone.</p>
+    <label class="f">Your name (shown in the sheet) <input id="t-staff" placeholder="e.g. Ravi"></label>
+    <label class="f">Team sheet link <input id="t-url" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec"></label>
+    <div class="bar">
+      <button class="btn" id="t-send">Send all to team sheet</button>
+      <button class="btn" id="t-script">Copy setup script</button>
+    </div>
+    <details class="muted"><summary>How to set up the team sheet</summary>
+      <ol>
+        <li>Create a new Google Sheet. Menu: Extensions → Apps Script.</li>
+        <li>Delete what's there, paste the setup script (button above), and save.</li>
+        <li>Deploy → New deployment → type <b>Web app</b>. Execute as: <b>Me</b>. Who has access: <b>Anyone</b>. Deploy and allow access.</li>
+        <li>Copy the Web app URL (ends in /exec) and paste it above on every staff phone. Anyone with the link can add rows, so share it only with staff.</li>
+      </ol>
+    </details>
   </section>
 
   <!-- JOB POST -->
@@ -147,6 +166,7 @@ textarea{min-height:84px;resize:vertical}
     <div class="h" id="e-title">Add person</div>
     <label class="f">Name <input id="e-name"></label>
     <label class="f">LinkedIn profile or post link <input id="e-url" inputmode="url"></label>
+    <label class="f">Headline / current work <input id="e-headline"></label>
     <div class="row">
       <label class="f">Role <input id="e-role"></label>
       <label class="f">City <input id="e-city"></label>
@@ -264,7 +284,7 @@ function renderSearches() {
   for (const s of searches()) {
     const b = el('button', 'card');
     b.append(el('b', null, s.t), el('span', null, s.d), el('code', null, s.q));
-    b.onclick = () => App.open(s.u);
+    b.onclick = () => App.browse(s.u);
     box.appendChild(b);
   }
 }
@@ -276,6 +296,7 @@ function onFindChange() {
   renderSearches();
 }
 ['role', 'custom-role', 'city', 'extra'].forEach((id) => $(id).addEventListener('input', onFindChange));
+$('open-li').onclick = () => App.browse('https://www.linkedin.com/feed/');
 
 // ---------- shortlist ----------
 function fillSelect(sel, opts, first) {
@@ -316,7 +337,7 @@ function renderPeople() {
 
   const st = $('f-status').value, rl = $('f-role').value, q = $('f-q').value.trim().toLowerCase();
   let list = all.filter((p) => (!st || p.status === st) && (!rl || p.role === rl) &&
-    (!q || [p.name, p.city, p.notes, p.role, p.phone, p.email].some((s) => s && s.toLowerCase().includes(q))));
+    (!q || [p.name, p.city, p.notes, p.role, p.phone, p.email, p.headline, p.addedBy].some((s) => s && s.toLowerCase().includes(q))));
   list = list.slice().sort((a, b) => {
     const ad = a.follow && a.follow <= t ? 0 : 1, bd = b.follow && b.follow <= t ? 0 : 1;
     return ad - bd || (b.added || 0) - (a.added || 0);
@@ -335,6 +356,14 @@ function renderPeople() {
     left.append(el('div', 'nm', p.name || 'No name'), el('div', 'sub', [p.role, p.city].filter(Boolean).join(' · ') || ' '));
     top.append(left, el('span', 'pill ' + (p.status || '').replace(/\s/g, ''), p.status || 'New'));
     card.appendChild(top);
+    if (p.headline) card.appendChild(el('div', 'sub', p.headline));
+    if (p.openToWork || p.addedBy) {
+      const tags = el('div', 'acts');
+      tags.style.marginTop = '6px';
+      if (p.openToWork) tags.appendChild(el('span', 'pill New', 'Open to work'));
+      if (p.addedBy) tags.appendChild(el('span', 'pill', 'Added by ' + p.addedBy));
+      card.appendChild(tags);
+    }
     const bits = [];
     if (p.phone) bits.push(p.phone);
     if (p.email) bits.push(p.email);
@@ -371,6 +400,7 @@ function openEditor(p, isNew) {
   $('e-title').textContent = isNew ? 'Save person' : 'Edit person';
   $('e-name').value = p.name || '';
   $('e-url').value = p.url || '';
+  $('e-headline').value = p.headline || '';
   $('e-role').value = p.role || '';
   $('e-city').value = p.city || '';
   $('e-phone').value = p.phone || '';
@@ -388,10 +418,10 @@ $('e-save').onclick = () => {
   if (!editing) return;
   Object.assign(editing, {
     name: $('e-name').value.trim(), url: (/linkedin\.com/i.test($('e-url').value) ? $('e-url').value.split('?')[0] : $('e-url').value).trim(), role: $('e-role').value.trim(),
-    city: $('e-city').value.trim(), phone: $('e-phone').value.trim(), email: $('e-email').value.trim(),
+    headline: $('e-headline').value.trim(), city: $('e-city').value.trim(), phone: $('e-phone').value.trim(), email: $('e-email').value.trim(),
     status: $('e-status').value, follow: $('e-follow').value, notes: $('e-notes').value.trim(),
   });
-  if (!data.people.includes(editing)) data.people.push(editing);
+  if (!data.people.includes(editing)) { if (!editing.addedBy) editing.addedBy = S.staff || ''; data.people.push(editing); }
   save();
   closeEditor();
   showTab('list');
@@ -492,16 +522,68 @@ function csvCell(v) {
   if (/^[=@\t\r]/.test(s) || /^[+\-][^\d\s(]/.test(s)) s = "'" + s;
   return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
+const COLS = [['Name', 'name'], ['Headline', 'headline'], ['Open to work', (p) => (p.openToWork ? 'Yes' : '')],
+  ['Hiring for', 'role'], ['City', 'city'], ['Status', 'status'], ['Phone', 'phone'], ['Email', 'email'],
+  ['Profile URL', 'url'], ['Follow up', 'follow'], ['Notes', 'notes'], ['Added by', 'addedBy'], ['Source', 'source'],
+  ['Added', (p) => (p.added ? new Date(p.added).toISOString().slice(0, 10) : '')]];
+const val = (p, k) => (typeof k === 'function' ? k(p) : (p[k] == null ? '' : String(p[k])));
 function exportCsv() {
-  const cols = [['Name', 'name'], ['Role', 'role'], ['City', 'city'], ['Status', 'status'], ['Phone', 'phone'], ['Email', 'email'],
-    ['Profile URL', 'url'], ['Follow up', 'follow'], ['Notes', 'notes'], ['Source', 'source']];
-  const lines = [cols.map((c) => c[0]).join(',') + ',Added'];
-  for (const p of data.people) lines.push(cols.map(([, k]) => csvCell(p[k])).join(',') + ',' + (p.added ? new Date(p.added).toISOString().slice(0, 10) : ''));
-  return '﻿' + lines.join('\r\n');
+  const lines = [COLS.map((c) => c[0]).join(',')];
+  for (const p of data.people) lines.push(COLS.map(([, k]) => csvCell(val(p, k))).join(','));
+  return '\ufeff' + lines.join('\r\n');
 }
+
+// Minimal .xlsx writer (stored zip, no compression).
+const CRC = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b) { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+function zip(files) {
+  const enc8 = new TextEncoder(), parts = [], central = [];
+  let off = 0;
+  const u16 = (v) => [v & 255, (v >>> 8) & 255], u32 = (v) => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+  for (const [name, text] of files) {
+    const nb = enc8.encode(name), db = enc8.encode(text), crc = crc32(db);
+    const head = [0x50, 0x4b, 3, 4, ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(db.length), ...u32(db.length), ...u16(nb.length), ...u16(0)];
+    parts.push(new Uint8Array(head), nb, db);
+    central.push([0x50, 0x4b, 1, 2, ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(db.length), ...u32(db.length), ...u16(nb.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)], nb);
+    off += head.length + nb.length + db.length;
+  }
+  let csize = 0;
+  const cparts = [];
+  for (let i = 0; i < central.length; i += 2) { const h = new Uint8Array(central[i]); cparts.push(h, central[i + 1]); csize += h.length + central[i + 1].length; }
+  const end = new Uint8Array([0x50, 0x4b, 5, 6, 0, 0, 0, 0, ...u16(files.length), ...u16(files.length), ...u32(csize), ...u32(off), 0, 0]);
+  const all = [...parts, ...cparts, end];
+  const out = new Uint8Array(all.reduce((n, a) => n + a.length, 0));
+  let o = 0;
+  for (const a of all) { out.set(a, o); o += a.length; }
+  return out;
+}
+function xmlEsc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, ''); }
+function colName(i) { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+function exportXlsx() {
+  const rows = [COLS.map((c) => c[0]), ...data.people.map((p) => COLS.map(([, k]) => val(p, k)))];
+  const sheetRows = rows.map((r, ri) => `<row r="${ri + 1}">` + r.map((v, ci) =>
+    `<c r="${colName(ci)}${ri + 1}" t="inlineStr"${ri === 0 ? ' s="1"' : ''}><is><t xml:space="preserve">${xmlEsc(v)}</t></is></c>`).join('') + '</row>').join('');
+  const widths = [22, 34, 12, 24, 16, 12, 16, 24, 40, 12, 40, 14, 18, 12];
+  const cols = '<cols>' + widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('') + '</cols>';
+  const files = [
+    ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+    ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+    ['xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Candidates" sheetId="1" r:id="rId1"/></sheets></workbook>'],
+    ['xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+    ['xl/styles.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs></styleSheet>'],
+    ['xl/worksheets/sheet1.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' + cols + '<sheetData>' + sheetRows + '</sheetData></worksheet>'],
+  ];
+  const bytes = zip(files);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const xlsxName = () => 'hire-finder-candidates-' + todayStr() + '.xlsx';
+$('xlsx').onclick = () => { if (!data.people.length) return App.toast('Nothing to export yet'); App.saveBase64(xlsxName(), XLSX_MIME, exportXlsx()); };
+$('share-xlsx').onclick = () => { if (!data.people.length) return App.toast('Nothing to export yet'); App.shareBase64(xlsxName(), XLSX_MIME, exportXlsx()); };
 const csvName = () => 'hire-finder-shortlist-' + todayStr() + '.csv';
 $('export').onclick = () => { if (!data.people.length) return App.toast('Nothing to export yet'); App.saveFile(csvName(), 'text/csv', exportCsv()); };
-$('share-csv').onclick = () => { if (!data.people.length) return App.toast('Nothing to export yet'); App.shareFile(csvName(), 'text/csv', exportCsv()); };
 
 // ---------- job post ----------
 const P = { company: 'p-company', salary: 'p-salary', exp: 'p-exp', contact: 'p-contact' };
@@ -556,6 +638,47 @@ Object.entries(P).forEach(([k, id]) => {
 ['p-duties', 'p-req'].forEach((id) => $(id).addEventListener('input', renderPost));
 $('p-copy').onclick = () => App.copy(postText(), 'Post copied');
 $('p-share').onclick = () => App.shareText(postText());
+
+// ---------- team sheet ----------
+const SHEET_SCRIPT = `// Hire Finder team sheet. Paste into Extensions > Apps Script, then Deploy > Web app.
+const HEAD = ['Name','Headline','Open to work','Hiring for','City','Status','Phone','Email','Profile URL','Notes','Added by','Source','Saved at'];
+function doPost(e) {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const sh = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
+    if (sh.getLastRow() === 0) { sh.appendRow(HEAD); sh.getRange(1,1,1,HEAD.length).setFontWeight('bold'); sh.setFrozenRows(1); }
+    const people = JSON.parse(e.postData.contents).people || [];
+    const n = sh.getLastRow();
+    const urls = n > 1 ? sh.getRange(2, 9, n - 1, 1).getValues().map(r => String(r[0]).toLowerCase()) : [];
+    people.forEach(p => {
+      const row = [p.name, p.headline, p.openToWork ? 'Yes' : '', p.role, p.city, p.status, p.phone, p.email, p.url, p.notes, p.addedBy, p.source, new Date()]
+        .map(v => (v == null ? '' : (typeof v === 'string' && /^[=+\\-@]/.test(v) ? "'" + v : v)));
+      const i = p.url ? urls.indexOf(String(p.url).toLowerCase()) : -1;
+      if (i >= 0) sh.getRange(i + 2, 1, 1, row.length).setValues([row]);
+      else { sh.appendRow(row); urls.push(String(p.url || '').toLowerCase()); }
+    });
+    return ContentService.createTextOutput('ok');
+  } finally { lock.releaseLock(); }
+}`;
+$('t-staff').value = S.staff || '';
+$('t-url').value = S.sheetUrl || '';
+$('t-staff').addEventListener('input', () => { S.staff = $('t-staff').value.trim(); save(); });
+$('t-url').addEventListener('input', () => { S.sheetUrl = $('t-url').value.trim(); save(); });
+$('t-script').onclick = () => App.copy(SHEET_SCRIPT, 'Setup script copied');
+$('t-send').onclick = () => {
+  if (!/^https:\/\/script\.google\.com\//.test(S.sheetUrl || '')) return App.toast('Paste the team sheet link first');
+  if (!data.people.length) return App.toast('Nothing to send yet');
+  App.syncAll(S.sheetUrl, JSON.stringify(data.people.map((p) => ({ ...p, addedBy: p.addedBy || S.staff || '' }))));
+};
+
+// Reload after saving people in the built-in browser.
+window.reloadData = () => {
+  try {
+    const raw = JSON.parse(App.load());
+    data.people = Array.isArray(raw) ? raw : (raw.people || []);
+  } catch (e) { /* keep what we have */ }
+  renderPeople();
+};
 
 // ---------- start ----------
 fillRoles();

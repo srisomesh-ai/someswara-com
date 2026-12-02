@@ -1,7 +1,23 @@
 # Hire Finder (Android app)
 
-Helps you find people who are open to work on LinkedIn and keep track of them, without
-scraping LinkedIn. You do the browsing; the app prepares the searches and keeps your shortlist.
+Helps you and your staff find people who are open to work on LinkedIn and keep track of them.
+You browse LinkedIn inside the app; one tap on **Save this person** captures the profile or
+#OpenToWork post on screen. The app never browses, scrolls or opens profiles by itself.
+
+## Built-in LinkedIn browser
+- **Open LinkedIn in the app** (Find tab) or tap any search card. Sign in with email and password
+  (Google sign-in is blocked inside apps).
+- On a profile: **Save this person** reads name, headline, location, the "Open to work" badge, the
+  About text and the link. On a post: the author, their headline, the post text, and any phone
+  number or email written in it. A confirm box lets you fix anything before saving.
+- Selecting text on the page before tapping Save puts that text in Notes.
+- Saving the same profile again updates it instead of adding a duplicate.
+
+## Excel and team sheet
+- **Download Excel / Share Excel** creates a real .xlsx (bold, frozen header). CSV is also available.
+- **Team sheet**: Shortlist tab → Team sheet. Copy the setup script into a Google Sheet's Apps Script,
+  deploy it as a Web app (Execute as: Me, Access: Anyone), and paste the /exec link on every staff
+  phone with each person's name. Every save is sent to the sheet; rows are matched by profile link.
 
 ## Tabs
 - **Find**: pick a role and city, then open ready-made searches in the LinkedIn app:
