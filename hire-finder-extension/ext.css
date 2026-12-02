@@ -1,0 +1,13 @@
+/* Extension-only tweaks on top of the app's styles. */
+html:not(.tab) { width: 400px; height: 590px; }
+html.tab main { width: 100%; max-width: 760px; margin: 0 auto; }
+html.tab header { padding-left: max(14px, calc(50% - 366px)); padding-right: max(14px, calc(50% - 366px)); }
+html.tab #full { display: none; }
+.ext-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.ext-head h1 { margin: 0 !important; }
+.ext-toast {
+  position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 9;
+  background: #16201e; color: #fff; font-size: 13px; padding: 8px 14px; border-radius: 18px;
+  max-width: 90%; text-align: center; box-shadow: 0 2px 10px rgba(0, 0, 0, .25);
+}
+.ext-toast[hidden] { display: none; }

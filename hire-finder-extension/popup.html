@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hire Finder</title>
+<link rel="stylesheet" href="ext.css">
+<style>
+:root{--bg:#fff;--surface:#f1f5f4;--line:#d9e2e0;--ink:#16201e;--muted:#5d6b68;--accent:#0a665e;--accent-soft:#dff1ee;--accent-ink:#fff;--warn:#c5221f;--amber:#a15c00;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#111615;--surface:#1b2321;--line:#2f3a38;--ink:#e6eeec;--muted:#9aaba7;--accent:#5fcfc2;--accent-soft:#18332f;--accent-ink:#06201c;--warn:#f28b82;--amber:#f6b35c;color-scheme:dark}}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,Roboto,sans-serif;display:flex;flex-direction:column}
+header{padding:12px 14px 0;border-bottom:1px solid var(--line)}
+header h1{font-size:20px;margin:0 0 10px}
+.tabs{display:flex;gap:4px}
+.tabs button{flex:1;border:0;background:none;font:inherit;font-weight:600;color:var(--muted);padding:10px 4px 12px;border-bottom:3px solid transparent}
+.tabs button.on{color:var(--accent);border-bottom-color:var(--accent)}
+main{flex:1;overflow-y:auto;padding:14px 14px 28px}
+section[hidden]{display:none}
+label.f{display:grid;gap:5px;margin-bottom:12px;font-size:13px;color:var(--muted)}
+input,select,textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+textarea{min-height:84px;resize:vertical}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 14px}
+.chip{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:16px;padding:6px 12px;font:inherit;font-size:14px}
+.chip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.h{font-size:16px;font-weight:700;margin:6px 0 10px}
+.card{display:block;width:100%;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:14px;padding:12px 14px;margin-bottom:10px;font:inherit;color:var(--ink)}
+.card b{display:block;font-size:16px;color:var(--accent)}
+.card span{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.card code{display:block;font:13px/1.35 ui-monospace,monospace;color:var(--ink);background:var(--surface);border-radius:6px;padding:6px 8px;margin-top:8px;overflow-wrap:anywhere}
+.tip{background:var(--accent-soft);border-radius:12px;padding:12px 14px;font-size:14px;margin:6px 0 12px}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{flex:1}
+.btn{font:inherit;font-weight:600;font-size:14px;border-radius:22px;padding:10px 14px;border:1px solid var(--line);background:var(--bg);color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.danger{color:var(--warn)}
+.btn.small{padding:6px 10px;font-size:13px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.bar .btn{flex:1 1 auto}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}
+.stats div{background:var(--surface);border-radius:10px;padding:8px 4px;text-align:center}
+.stats b{display:block;font-size:18px}
+.stats span{font-size:11px;color:var(--muted)}
+.person{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.person .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.person .nm{font-weight:700;font-size:16px}
+.person .sub{font-size:13px;color:var(--muted)}
+.person .note{font-size:13px;margin-top:6px;white-space:pre-wrap}
+.person .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.pill{font-size:12px;font-weight:600;border-radius:10px;padding:2px 8px;white-space:nowrap;background:var(--surface);color:var(--muted)}
+.pill.New{background:var(--accent-soft);color:var(--accent)}
+.pill.Interview,.pill.Hired{background:var(--accent);color:var(--accent-ink)}
+.pill.Rejected{color:var(--warn)}
+.due{color:var(--amber);font-weight:600}
+.empty{color:var(--muted);text-align:center;padding:30px 10px}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:flex-end;z-index:5}
+.sheet[hidden]{display:none}
+.sheet .in{background:var(--bg);width:100%;max-height:92%;overflow-y:auto;border-radius:18px 18px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom))}
+.sheet .bar{position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom));background:var(--bg);margin:0 -14px -16px;padding:10px 14px calc(14px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.post{white-space:pre-wrap;background:var(--surface);border-radius:12px;padding:12px 14px;font-size:14px;margin:4px 0 12px}
+.links a{display:block;padding:10px 0;border-bottom:1px solid var(--line);color:var(--accent);text-decoration:none;font-weight:600}
+.links a span{display:block;font-weight:400;font-size:13px;color:var(--muted)}
+.muted{color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <div class="ext-head"><h1>Hire Finder</h1><button id="full" class="btn small">Open in a tab</button></div>
+  <nav class="tabs">
+    <button data-tab="find" class="on">Find</button>
+    <button data-tab="list">Shortlist <span id="n-list"></span></button>
+    <button data-tab="post">Job post</button>
+  </nav>
+</header>
+
+<main>
+  <!-- FIND -->
+  <section id="tab-find">
+    <label class="f">Role you're hiring for
+      <select id="role"></select>
+    </label>
+    <label class="f" id="custom-wrap" hidden>Custom role
+      <input id="custom-role" placeholder="e.g. CCTV technician">
+    </label>
+    <label class="f">City or area
+      <input id="city" placeholder="e.g. Visakhapatnam">
+    </label>
+    <div class="chips" id="cities"></div>
+    <label class="f">Extra words (optional)
+      <input id="extra" placeholder="e.g. fresher, immediate joiner, ITI">
+    </label>
+
+    <button class="btn primary" id="open-li" style="width:100%;margin-bottom:14px">Open LinkedIn</button>
+    <div class="h">Open a search</div>
+    <div id="searches"></div>
+    <div class="tip">Searches open in new tabs. On a LinkedIn profile or #OpenToWork post, click the Hire Finder icon: the person is filled in, check it and click <b>Save</b>. Select text on the page first to put it in Notes.</div>
+  </section>
+
+  <!-- SHORTLIST -->
+  <section id="tab-list" hidden>
+    <div class="stats">
+      <div><b id="s-all">0</b><span>Saved</span></div>
+      <div><b id="s-new">0</b><span>New</span></div>
+      <div><b id="s-talk">0</b><span>Talking</span></div>
+      <div><b id="s-due">0</b><span>Follow up</span></div>
+    </div>
+    <div class="bar">
+      <button class="btn primary" id="add">+ Add person</button>
+      <button class="btn" id="xlsx">Download Excel</button>
+      <button class="btn" id="share-xlsx">Share Excel</button>
+      <button class="btn" id="export">CSV</button>
+    </div>
+    <div class="row" style="margin-bottom:10px">
+      <select id="f-status"></select>
+      <select id="f-role"></select>
+    </div>
+    <input id="f-q" type="search" placeholder="Search name, city, notes" style="margin-bottom:12px">
+    <div id="people"></div>
+    <div class="h" style="margin-top:18px">Import your LinkedIn connections</div>
+    <p class="muted">In LinkedIn: Settings → Data privacy → Get a copy of your data → Connections. When the email arrives, download the file and choose Connections.csv here.</p>
+    <input type="file" id="import" accept=".csv,text/csv,text/comma-separated-values,*/*">
+
+    <div class="h" style="margin-top:22px">Team sheet (optional)</div>
+    <p class="muted">Every phone that has the same sheet link sends its saves to one Google Sheet. Set it up once (steps below), then paste the link on each staff phone.</p>
+    <label class="f">Your name (shown in the sheet) <input id="t-staff" placeholder="e.g. Ravi"></label>
+    <label class="f">Team sheet link <input id="t-url" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec"></label>
+    <div class="bar">
+      <button class="btn" id="t-send">Send all to team sheet</button>
+      <button class="btn" id="t-script">Copy setup script</button>
+    </div>
+    <details class="muted"><summary>How to set up the team sheet</summary>
+      <ol>
+        <li>Create a new Google Sheet. Menu: Extensions → Apps Script.</li>
+        <li>Delete what's there, paste the setup script (button above), and save.</li>
+        <li>Deploy → New deployment → type <b>Web app</b>. Execute as: <b>Me</b>. Who has access: <b>Anyone</b>. Deploy and allow access.</li>
+        <li>Copy the Web app URL (ends in /exec) and paste it above on every staff phone. Anyone with the link can add rows, so share it only with staff.</li>
+      </ol>
+    </details>
+  </section>
+
+  <!-- JOB POST -->
+  <section id="tab-post" hidden>
+    <p class="muted" style="margin-top:0">Post this where job seekers look. People who apply share their phone number with you.</p>
+    <label class="f">Company name <input id="p-company" placeholder="Your company"></label>
+    <div class="row">
+      <label class="f">Salary (per month) <input id="p-salary" placeholder="₹15,000 – ₹22,000"></label>
+      <label class="f">Experience <input id="p-exp" placeholder="0–2 years"></label>
+    </div>
+    <label class="f">What they will do <textarea id="p-duties"></textarea></label>
+    <label class="f">Requirements <textarea id="p-req"></textarea></label>
+    <label class="f">WhatsApp / phone for applicants <input id="p-contact" inputmode="tel" placeholder="98xxxxxxxx"></label>
+    <div class="h">Your post</div>
+    <div class="post" id="p-out"></div>
+    <div class="bar">
+      <button class="btn primary" id="p-copy">Copy</button>
+      <button class="btn" id="p-share">Share</button>
+    </div>
+    <div class="h">Post it here</div>
+    <div class="links" id="p-links"></div>
+  </section>
+</main>
+
+<!-- EDITOR -->
+<div class="sheet" id="sheet" hidden>
+  <div class="in">
+    <div class="h" id="e-title">Add person</div>
+    <label class="f">Name <input id="e-name"></label>
+    <label class="f">LinkedIn profile or post link <input id="e-url" inputmode="url"></label>
+    <label class="f">Headline / current work <input id="e-headline"></label>
+    <div class="row">
+      <label class="f">Role <input id="e-role"></label>
+      <label class="f">City <input id="e-city"></label>
+    </div>
+    <div class="row">
+      <label class="f">Phone (if they shared it) <input id="e-phone" inputmode="tel"></label>
+      <label class="f">Email <input id="e-email" inputmode="email"></label>
+    </div>
+    <div class="row">
+      <label class="f">Status <select id="e-status"></select></label>
+      <label class="f">Follow up on <input id="e-follow" type="date"></label>
+    </div>
+    <label class="f">Notes <textarea id="e-notes"></textarea></label>
+    <div class="bar">
+      <button class="btn primary" id="e-save">Save</button>
+      <button class="btn" id="e-cancel">Cancel</button>
+      <button class="btn danger" id="e-del">Delete</button>
+    </div>
+  </div>
+</div>
+
+<script src="shim.js"></script>
+</body>
+</html>

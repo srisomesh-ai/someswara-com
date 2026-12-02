@@ -57,6 +57,7 @@ textarea{min-height:84px;resize:vertical}
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:flex-end;z-index:5}
 .sheet[hidden]{display:none}
 .sheet .in{background:var(--bg);width:100%;max-height:92%;overflow-y:auto;border-radius:18px 18px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom))}
+.sheet .bar{position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom));background:var(--bg);margin:0 -14px -16px;padding:10px 14px calc(14px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
 .post{white-space:pre-wrap;background:var(--surface);border-radius:12px;padding:12px 14px;font-size:14px;margin:4px 0 12px}
 .links a{display:block;padding:10px 0;border-bottom:1px solid var(--line);color:var(--accent);text-decoration:none;font-weight:600}
 .links a span{display:block;font-weight:400;font-size:13px;color:var(--muted)}
@@ -423,6 +424,7 @@ $('e-save').onclick = () => {
   });
   if (!data.people.includes(editing)) { if (!editing.addedBy) editing.addedBy = S.staff || ''; data.people.push(editing); }
   save();
+  if (window.onPersonSaved) window.onPersonSaved(editing);
   closeEditor();
   showTab('list');
   App.toast('Saved');
@@ -461,6 +463,16 @@ function fromShare(text, subject) {
   openEditor({ name, url: clean, role: role(), city: $('city').value.trim(), phone, email, status: 'New',
     notes: /profile on linkedin/i.test(notes) ? '' : notes, added: Date.now(), source: 'Shared from LinkedIn' }, true);
 }
+// A page read by capture.js (the Chrome extension's Save).
+window.openCaptured = (c) => {
+  const key = (u) => (u || '').split('?')[0].replace(/\/+$/, '').toLowerCase();
+  const existing = c.url && data.people.find((p) => key(p.url) === key(c.url));
+  if (existing) { showTab('list'); openEditor(existing); App.toast('Already saved. You can update it.'); return; }
+  openEditor({ name: c.name || '', url: (c.url || '').split('?')[0], headline: c.headline || '', city: c.location || $('city').value.trim(),
+    phone: c.phone || '', email: c.email || '', notes: c.text || '', openToWork: !!c.openToWork, role: role(), status: 'New',
+    added: Date.now(), source: 'LinkedIn ' + (c.kind || 'page') }, true);
+  if (c.openToWork) $('e-title').textContent = 'Save · Open to work';
+};
 window.onShareWaiting = () => {
   let s = '';
   try { s = App.takeShared(); } catch (e) { s = ''; }
