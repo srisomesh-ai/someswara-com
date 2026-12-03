@@ -2,7 +2,7 @@
 
 **Working title:** After 10th: MPC, BiPC, CEC, Polytechnic or ITI? (3 questions)
 **For:** a 15-year-old in AP/Telangana who has just finished 10th, watching with a parent
-**Length:** about 7 minutes (see the runtime estimate at the end)
+**Length:** 697 spoken words ≈ 4.6 min at 150 wpm; ~5–6 min with pauses and on-screen cards (timestamps below are approximate)
 **Language:** written in English. Translate it into the voice you choose (Telugu with English
 terms, or English only) before recording.
 
