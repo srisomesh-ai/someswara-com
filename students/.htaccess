@@ -1,6 +1,6 @@
 RewriteEngine On
-RewriteRule ^register/?$ register.php [L]
-RewriteRule ^welcome/?$ welcome.php [L]
+# Sign-ups now happen on goldengates.in. The old admin here stays only until its data is moved.
+RewriteRule ^(register|welcome)(/|\.php)?$ https://goldengates.in/join [R=301,L]
 <FilesMatch "^(lib\.php|README\.md)$">
   Require all denied
 </FilesMatch>

@@ -1,6 +1,10 @@
 # Clean URLs — each section is its own real page
 RewriteEngine On
 
+# Golden Gates moved to its own website (goldengates.in).
+RewriteRule ^\.claude(/|$) - [F,L]
+RewriteRule ^studio(/.*)?$ https://goldengates.in/studio/ [R=301,L]
+
 RewriteRule ^blueconnect/?$ /blueconnect.html [L]
 RewriteRule ^trader/?$ /trader.html [L]
 RewriteRule ^entrepreneur/?$ /entrepreneur.html [L]
