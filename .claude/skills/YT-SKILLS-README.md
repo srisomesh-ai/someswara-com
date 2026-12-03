@@ -10,3 +10,6 @@ use plain Python 3.
 
 Voice profile: the skills read `~/.claude/youtube/voice.md`. Fill in
 `.claude/youtube/voice.template.md` and copy it there (or ask Claude to write it from three videos).
+
+Golden Gates draft: `.claude/youtube/voice.md`. Copy it with
+`mkdir -p ~/.claude/youtube && cp .claude/youtube/voice.md ~/.claude/youtube/voice.md`.
