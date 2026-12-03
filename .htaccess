@@ -4,6 +4,9 @@ RewriteEngine On
 # Golden Gates moved to its own website (goldengates.in).
 RewriteRule ^\.claude(/|$) - [F,L]
 RewriteRule ^studio(/.*)?$ https://goldengates.in/studio/ [R=301,L]
+RewriteRule ^students/?$ https://goldengates.in/ [R=301,L]
+RewriteRule ^students/(index\.php|api\.php)?$ https://goldengates.in/admin [R=301,L]
+RewriteRule ^students/(.*)$ https://goldengates.in/ [R=301,L]
 
 RewriteRule ^blueconnect/?$ /blueconnect.html [L]
 RewriteRule ^trader/?$ /trader.html [L]
