@@ -70,7 +70,7 @@ function rp(string $method, string $path, ?array $json = null): array {
     $key = settings()['api_key'] ?? '';
     $opt = ['headers' => ["Authorization: Bearer $key"]];
     if ($json !== null) $opt['json'] = $json;
-    $base = getenv('PREVIS_RUNPOD_BASE') ?: 'https://rest.runpod.io/v1';
+    $base = getenv('PREVIS_RUNPOD_BASE') ?: 'https://api.runpod.io/v2';
     $r = http($method, $base . $path, $opt);
     $r['data'] = json_decode($r['body'], true);
     return $r;
@@ -78,7 +78,7 @@ function rp(string $method, string $path, ?array $json = null): array {
 
 function rp_error(array $r): string {
     $d = $r['data'];
-    $msg = is_array($d) ? ($d['error'] ?? $d['message'] ?? '') : '';
+    $msg = is_array($d) ? ($d['detail'] ?? $d['error'] ?? $d['message'] ?? $d['title'] ?? '') : '';
     if (is_array($msg)) $msg = json_encode($msg);
     if (!$msg) $msg = $r['err'] ?: trim(substr($r['body'], 0, 200));
     if ($r['code'] === 401) return 'RunPod rejected the API key. Check it in Settings.';
@@ -108,24 +108,29 @@ function pod_create(): array {
     $s = settings();
     $body = [
         'name' => 'previs-engine',
-        'imageName' => POD_IMAGE,
-        'gpuTypeIds' => GPU_TYPES,
-        'gpuCount' => 1,
-        'allowedCudaVersions' => ['12.8', '12.9', '13.0'], // the image needs CUDA 12.8+ drivers
-        'cloudType' => 'SECURE',
+        'image' => POD_IMAGE,
+        'cloud' => 'SECURE',
         'ports' => ['8188/http', '8189/http'],
         'env' => pod_env($s),
-        'dockerEntrypoint' => ['bash', '-c'],
-        'dockerStartCmd' => ['echo $BOOT_B64 | base64 -d | bash'],
+        'entrypoint' => ['bash', '-c'],
+        'cmd' => ['echo $BOOT_B64 | base64 -d | bash'],
     ];
     if (!empty($s['volume_id'])) {
-        $body['networkVolumeId'] = $s['volume_id'];
-        $body['volumeMountPath'] = '/workspace';
-        $body['containerDiskInGb'] = 30;
+        $body['mounts'] = ['network' => [['volumeId' => $s['volume_id'], 'path' => '/workspace']]];
+        $body['disk'] = 30;
     } else {
-        $body['containerDiskInGb'] = 80;
+        $body['disk'] = 80;
     }
-    return rp('POST', '/pods', $body);
+    // API v2 takes one GPU type per request, so try them in order of preference
+    $r = [];
+    foreach (GPU_TYPES as $gpu) {
+        // the image needs CUDA 12.8+ drivers on the host
+        $body['gpu'] = ['id' => $gpu, 'count' => 1, 'minCudaVersion' => '12.8'];
+        $r = rp('POST', '/pods', $body);
+        if ($r['code'] >= 200 && $r['code'] < 300 && !empty($r['data']['id'])) return $r;
+        if (in_array($r['code'], [401, 403, 422], true)) return $r; // key or request problem: other GPUs won't help
+    }
+    return $r;
 }
 
 function pod_url(string $id, int $port): string {

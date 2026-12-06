@@ -73,17 +73,18 @@ case 'status':
     $pod = read_json('pod.json');
     if (empty($pod['id'])) out(['on' => false, 'note' => $pod['note'] ?? '']);
     $r = rp('GET', '/pods/' . rawurlencode($pod['id']));
-    if ($r['code'] === 404 || (is_array($r['data']) && ($r['data']['desiredStatus'] ?? '') === 'TERMINATED')) {
+    if ($r['code'] === 404 || (is_array($r['data']) && ($r['data']['status'] ?? '') === 'TERMINATED')) {
         write_json('pod.json', ['note' => 'GPU switched itself off after being idle. Billing stopped.']);
         out(['on' => false, 'note' => 'GPU switched itself off after being idle. Billing stopped.']);
     }
     if ($r['code'] !== 200) out(['on' => true, 'phase' => 'unknown', 'msg' => rp_error($r)] + $pod);
     $p = $r['data'];
-    $cost = (float)($p['costPerHr'] ?? $pod['cost_hr'] ?? 0);
-    $gpu = $p['machine']['gpuTypeId'] ?? $p['machine']['gpuType']['displayName'] ?? $p['gpu']['displayName'] ?? $pod['gpu'] ?? 'GPU';
+    $cost = (float)($p['cost'] ?? $pod['cost_hr'] ?? 0);
+    $gpu = $p['gpu']['id'] ?? $pod['gpu'] ?? 'GPU';
     $mins = (time() - $pod['started']) / 60;
     $boot = boot_status($pod['id']);
     $phase = $boot === 'ready' ? 'ready' : (str_starts_with($boot, 'Error') ? 'error' : 'starting');
+    if (($p['status'] ?? '') === 'ERROR') { $phase = 'error'; $boot = 'Error: RunPod could not start the machine'; }
     out([
         'on' => true, 'phase' => $phase,
         'msg' => $boot === '' ? 'Waiting for a GPU machine' : $boot,
@@ -104,8 +105,8 @@ case 'start':
     $p = $r['data'];
     write_json('pod.json', [
         'id' => $p['id'], 'started' => time(),
-        'cost_hr' => $p['costPerHr'] ?? 0,
-        'gpu' => $p['machine']['gpuTypeId'] ?? GPU_TYPES[0],
+        'cost_hr' => $p['cost'] ?? 0,
+        'gpu' => $p['gpu']['id'] ?? GPU_TYPES[0],
     ]);
     out(['ok' => true]);
 

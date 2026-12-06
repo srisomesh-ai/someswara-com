@@ -34,7 +34,7 @@ def terminate():
     for attempt in range(5):
         try:
             req = urllib.request.Request(
-                f"https://rest.runpod.io/v1/pods/{POD_ID}", method="DELETE",
+                f"https://api.runpod.io/v2/pods/{POD_ID}", method="DELETE",
                 headers={"Authorization": f"Bearer {API_KEY}"})
             urllib.request.urlopen(req, timeout=30).read()
             log("terminate request sent")
