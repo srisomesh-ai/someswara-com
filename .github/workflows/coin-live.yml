@@ -1,0 +1,70 @@
+name: Coin Live APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "coin-live/**"
+      - ".github/workflows/coin-live.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: coin-live
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Build release APK
+        id: build
+        run: |
+          set -o pipefail
+          gradle --no-daemon --stacktrace assembleRelease 2>&1 | tee build.log
+
+      - name: Report build failure to an issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAIL=$(grep -iE "e: |error:|FAILED|What went wrong|Could not|Unresolved|Caused by" build.log | head -60)
+          [ -z "$TAIL" ] && TAIL=$(tail -80 build.log)
+          BODY=$(printf 'Build #%s failed.\n\n```\n%s\n```' "${{ github.run_number }}" "$TAIL")
+          if gh issue list --state open --search "Coin Live build failures in:title" | grep -q "Coin Live build failures"; then
+            NUM=$(gh issue list --state open --search "Coin Live build failures in:title" --json number -q '.[0].number')
+            gh issue comment "$NUM" --body "$BODY"
+          else
+            gh issue create --title "Coin Live build failures" --body "$BODY"
+          fi
+
+      - name: Rename APK
+        run: cp app/build/outputs/apk/release/app-release.apk CoinLive.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CoinLive
+          path: coin-live/CoinLive.apk
+
+      - name: Publish as "latest" release (download on phone)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: coin-live-latest
+          name: "Coin Live (build ${{ github.run_number }})"
+          body: "Install CoinLive.apk on the Vivo X Fold 3 Pro. Installs over the previous version."
+          files: coin-live/CoinLive.apk
+          make_latest: false
+          prerelease: false
