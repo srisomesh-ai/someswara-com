@@ -11,6 +11,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.text.SpannableString
+import android.text.style.ForegroundColorSpan
 import android.widget.RemoteViews
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -35,7 +37,7 @@ class PriceWidget : AppWidgetProvider() {
     }
 
     companion object {
-        private val UP = Color.parseColor("#3DDC84")
+        private val UP = Color.parseColor("#5DCAA5")
         private val DOWN = Color.parseColor("#FF6B6B")
 
         fun allIds(c: Context): IntArray =
@@ -51,11 +53,15 @@ class PriceWidget : AppWidgetProvider() {
             updatedAt: Long?,
         ) {
             val v = RemoteViews(c.packageName, R.layout.widget_price)
-            v.setTextViewText(R.id.title, "${Format.pair(sym)} · Delta")
+            v.setTextViewText(R.id.badge, sym.take(1))
+            val title = SpannableString("${Format.pair(sym)} · Delta")
+            val dim = title.length - " · Delta".length
+            title.setSpan(ForegroundColorSpan(Color.parseColor("#B3FFFFFF")), dim, title.length, 0)
+            v.setTextViewText(R.id.title, title)
             if (t == null || t.price.isNaN()) {
                 v.setTextViewText(R.id.price, "—")
                 v.setTextViewText(R.id.change, "Waiting for price…")
-                v.setTextColor(R.id.change, Color.parseColor("#B3FFFFFF"))
+                v.setTextColor(R.id.change, Color.parseColor("#CCFFFFFF"))
             } else {
                 val ch = t.changePct
                 val up = ch.isNaN() || ch >= 0
@@ -95,6 +101,15 @@ class PriceWidget : AppWidgetProvider() {
                 val y = pad + ((max - p) / range * (h - 2 * pad)).toFloat()
                 if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
             }
+            // 3D: same line drawn first as a dark shadow, shifted down-right
+            val shadowPath = Path(path).apply { offset(3f, 7f) }
+            cv.drawPath(shadowPath, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 5f
+                strokeJoin = Paint.Join.ROUND
+                strokeCap = Paint.Cap.ROUND
+                this.color = Color.parseColor("#59000000")
+            })
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
                 strokeWidth = 5f
