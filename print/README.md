@@ -1,26 +1,29 @@
-# Self Print Kiosk
+# Self Print
 
-Offline coin-operated print kiosk. The customer joins the kiosk Wi-Fi, scans the QR code, uploads a file, and picks copies and B&W or colour. They pay coins or notes into the machine, and printing starts automatically.
+Self-service print machines. Each machine has a QR sticker. The customer scans it, uploads a PDF or photo, picks copies and B&W or colour, and pays by Razorpay (UPI or card). The machine prints automatically.
 
-- `index.php`: kiosk screen (2 QR codes, payment due, printing status)
-- `upload.php`: phone page
-- `api.php`: state, upload, cancel, coin
-- `config.php`: prices (B&W ₹2, colour ₹10 per page), mode, Wi-Fi
-- `data/`: state, job log (`jobs.log`), uploaded files (deleted after printing). Web access is blocked.
+Each machine is a printer plus a Raspberry Pi with SIM internet (4G dongle). The web app runs on the server.
 
-## Test (someswara.com/print)
-`PRINT_MODE = 'simulate'`: printing is simulated, and the coin buttons on the kiosk screen act as the money input.
+## Files
+- `upload.php?m=CODE`: customer page (opened from the machine QR)
+- `api.php`: customer API (upload, Razorpay order, verify, status, cancel)
+- `agent.php`: machine API (poll for paid jobs, download file, report done or failed). Uses the machine code and token.
+- `admin.php`: owner dashboard: earnings, machines online/offline, QR stickers, jobs, Razorpay keys, password
+- `sim.php`: browser printer simulator. It acts as a machine for testing (opened from admin).
+- `agent/kiosk_agent.py`: the real agent for the Raspberry Pi
+- `config.php`: prices (B&W ₹2, colour ₹10 per page), limits
+- `data/`: SQLite DB, settings (Razorpay keys), uploaded files. Web access is blocked, and files are deleted after printing.
 
-## Real kiosk (no internet, power only)
-Hardware: Raspberry Pi 4/5 (or Zero 2 W), USB laser printer, coin/note acceptor, and a 7–10" screen (optional).
+## Test
+1. Open `/print/admin.php` (first password `print@2026`; change it in Settings).
+2. Click **Printer simulator** for the test machine and keep it open. The machine then shows as online.
+3. Click **QR sticker** and scan it with your phone. Upload, pay, and the simulator "prints".
+4. Without Razorpay keys, the phone shows a **Demo pay** button. Add the test key ID and secret in Settings to use real Razorpay test checkout.
 
-1. Raspberry Pi OS Lite → `sudo apt install apache2 php libapache2-mod-php cups poppler-utils`
-2. `sudo usermod -aG lpadmin www-data`, then add the printer in CUPS (`http://localhost:631`) and set it as default.
-3. Copy this `print/` folder to `/var/www/html/print`, `chown -R www-data data`.
-4. Set `PRINT_MODE` to `'cups'` in `config.php`, and set `WIFI_SSID`/`WIFI_PASS`.
-5. Hotspot: `nmcli dev wifi hotspot ifname wlan0 ssid PrintKiosk password print1234` (set autoconnect).
-6. Screen: Chromium kiosk mode → `http://localhost/print/`
-7. Coin acceptor (pulse output → GPIO): a small script posts each coin to
-   `curl -d amount=5 http://127.0.0.1/print/api.php?action=coin` (localhost only in cups mode).
-
-Without a screen: stick a printed QR of `http://<pi-ip>/print/upload.php` on the machine. The phone shows the amount and payment progress.
+## Real machine (Raspberry Pi)
+1. Raspberry Pi OS Lite, 4G dongle or SIM HAT for internet.
+2. `sudo apt install cups python3`, then `sudo usermod -aG lpadmin pi`. Add the USB printer in CUPS (`http://localhost:631`).
+3. Copy `kiosk_agent.py` to the Pi and run the command shown in admin → Machines → Setup:
+   `python3 kiosk_agent.py https://someswara.com/print/ <CODE> <TOKEN> [printer_name]`
+4. Make it start on boot (systemd service with `Restart=always`).
+5. Print the QR sticker from admin and stick it on the machine.

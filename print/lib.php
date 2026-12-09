@@ -1,51 +1,121 @@
 <?php
-// Self Print Kiosk — shared helpers (single kiosk, state kept in data/state.json)
+// Self Print — shared helpers: database, settings, Razorpay, page counting
 
 date_default_timezone_set('Asia/Kolkata');
 $CFG = require __DIR__ . '/config.php';
 define('DATA_DIR', __DIR__ . '/data');
 define('FILES_DIR', DATA_DIR . '/files');
-define('STATE_FILE', DATA_DIR . '/state.json');
-define('LOG_FILE', DATA_DIR . '/jobs.log');
-
+define('SETTINGS_FILE', DATA_DIR . '/settings.json');
 if (!is_dir(FILES_DIR)) @mkdir(FILES_DIR, 0775, true);
 
-function new_session_code() {
-    $chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+function db() {
+    static $pdo = null;
+    if ($pdo) return $pdo;
+    $pdo = new PDO('sqlite:' . DATA_DIR . '/print.db');
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+    $pdo->exec('PRAGMA busy_timeout = 5000');
+    $pdo->exec("CREATE TABLE IF NOT EXISTS machines (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT UNIQUE, name TEXT, location TEXT,
+        token TEXT, active INTEGER DEFAULT 1, last_seen INTEGER DEFAULT 0, printer_status TEXT DEFAULT '',
+        created INTEGER)");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS jobs (
+        id TEXT PRIMARY KEY, machine_id INTEGER, file TEXT, name TEXT, pages INTEGER, copies INTEGER,
+        color INTEGER, amount INTEGER, status TEXT, rz_order TEXT, rz_payment TEXT, demo INTEGER DEFAULT 0,
+        message TEXT DEFAULT '', created INTEGER, paid_at INTEGER, sent_at INTEGER, done_at INTEGER)");
+    $pdo->exec('CREATE INDEX IF NOT EXISTS jobs_machine ON jobs(machine_id, status)');
+    if (!$pdo->query('SELECT COUNT(*) FROM machines')->fetchColumn()) {
+        add_machine('Test machine', 'Office');
+    }
+    return $pdo;
+}
+
+function rand_code($len, $chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789') {
     $s = '';
-    for ($i = 0; $i < 6; $i++) $s .= $chars[random_int(0, strlen($chars) - 1)];
+    for ($i = 0; $i < $len; $i++) $s .= $chars[random_int(0, strlen($chars) - 1)];
     return $s;
 }
 
-function fresh_state() {
-    return ['session' => new_session_code(), 'job' => null, 'updated' => time()];
+function add_machine($name, $location) {
+    $code = 'M' . rand_code(5);
+    $token = bin2hex(random_bytes(20));
+    db()->prepare('INSERT INTO machines (code, name, location, token, created) VALUES (?,?,?,?,?)')
+        ->execute([$code, $name, $location, $token, time()]);
+    return $code;
 }
 
-// Run $fn(&$state) under an exclusive lock and save the result.
-function with_state(callable $fn) {
-    $fp = fopen(STATE_FILE, 'c+');
-    flock($fp, LOCK_EX);
-    $raw = stream_get_contents($fp);
-    $state = $raw ? json_decode($raw, true) : null;
-    if (!is_array($state) || empty($state['session'])) $state = fresh_state();
-    $result = $fn($state);
-    $state['updated'] = time();
-    ftruncate($fp, 0);
-    rewind($fp);
-    fwrite($fp, json_encode($state));
-    fflush($fp);
-    flock($fp, LOCK_UN);
-    fclose($fp);
-    return $result;
+function machine_by_code($code) {
+    $st = db()->prepare('SELECT * FROM machines WHERE code = ?');
+    $st->execute([$code]);
+    return $st->fetch() ?: null;
 }
 
-function price_per_page($color) {
+function machine_online($m) {
     global $CFG;
-    return $color ? $CFG['PRICE_COLOR'] : $CFG['PRICE_BW'];
+    return $m && time() - (int)$m['last_seen'] <= $CFG['OFFLINE_AFTER'];
+}
+
+function settings() {
+    $s = is_file(SETTINGS_FILE) ? json_decode(file_get_contents(SETTINGS_FILE), true) : null;
+    return is_array($s) ? $s : [];
+}
+
+function save_settings($s) {
+    file_put_contents(SETTINGS_FILE, json_encode($s, JSON_PRETTY_PRINT), LOCK_EX);
+}
+
+// Demo mode = no Razorpay keys yet: the phone shows a "demo pay" button instead of Razorpay.
+function rz_keys() {
+    $s = settings();
+    $id = trim($s['rz_key_id'] ?? '');
+    $secret = trim($s['rz_key_secret'] ?? '');
+    return ($id && $secret) ? [$id, $secret] : null;
+}
+
+function rz_request($method, $path, $body = null) {
+    [$id, $secret] = rz_keys();
+    $ch = curl_init('https://api.razorpay.com/v1/' . $path);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true, CURLOPT_USERPWD => $id . ':' . $secret, CURLOPT_TIMEOUT => 20,
+        CURLOPT_CUSTOMREQUEST => $method, CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+    ]);
+    if ($body !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($body));
+    $res = curl_exec($ch);
+    $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    $data = json_decode((string)$res, true);
+    return [$code >= 200 && $code < 300, $data];
 }
 
 function job_amount($pages, $copies, $color) {
-    return $pages * $copies * price_per_page($color);
+    global $CFG;
+    return $pages * $copies * ($color ? $CFG['PRICE_COLOR'] : $CFG['PRICE_BW']);
+}
+
+function get_job($id) {
+    $st = db()->prepare('SELECT * FROM jobs WHERE id = ?');
+    $st->execute([$id]);
+    return $st->fetch() ?: null;
+}
+
+function mark_paid($jobId, $paymentId, $demo = 0) {
+    db()->prepare("UPDATE jobs SET status = 'paid', rz_payment = ?, demo = ?, paid_at = ? WHERE id = ? AND status = 'created'")
+        ->execute([$paymentId, $demo, time(), $jobId]);
+}
+
+// If the phone closed before confirming, ask Razorpay whether the order was paid.
+function refresh_payment($job) {
+    if ($job['status'] !== 'created' || !$job['rz_order'] || !rz_keys()) return $job;
+    [$ok, $data] = rz_request('GET', 'orders/' . rawurlencode($job['rz_order']) . '/payments');
+    if ($ok && !empty($data['items'])) {
+        foreach ($data['items'] as $p) {
+            if ($p['status'] === 'captured' || $p['status'] === 'authorized') {
+                mark_paid($job['id'], $p['id']);
+                return get_job($job['id']);
+            }
+        }
+    }
+    return $job;
 }
 
 function can_exec() {
@@ -54,14 +124,11 @@ function can_exec() {
     return !in_array('exec', $disabled, true);
 }
 
-// Count PDF pages: pdfinfo if available, else scan the file, else 0.
 function count_pdf_pages($path) {
     if (can_exec()) {
         $out = [];
-        @exec('pdfinfo ' . escapeshellarg($path) . ' 2>/dev/null', $out, $rc);
-        foreach ($out as $line) {
-            if (preg_match('/^Pages:\s+(\d+)/', $line, $m)) return (int)$m[1];
-        }
+        @exec('pdfinfo ' . escapeshellarg($path) . ' 2>/dev/null', $out);
+        foreach ($out as $line) if (preg_match('/^Pages:\s+(\d+)/', $line, $m)) return (int)$m[1];
     }
     $data = @file_get_contents($path);
     if ($data === false) return 0;
@@ -75,83 +142,21 @@ function delete_job_file($job) {
     if (!empty($job['file'])) @unlink(FILES_DIR . '/' . basename($job['file']));
 }
 
-function log_job($job, $result) {
-    $line = date('Y-m-d H:i:s') . "\t" . $result . "\t" . $job['id'] . "\t" . $job['pages'] . 'p x' . $job['copies']
-        . "\t" . ($job['color'] ? 'color' : 'bw') . "\t₹" . $job['amount'] . "\tpaid ₹" . $job['paid'] . "\n";
-    @file_put_contents(LOG_FILE, $line, FILE_APPEND);
-}
-
-// Send the job to the printer. Returns [ok, message, cupsJobId].
-function send_to_printer($job) {
+function cleanup_unpaid() {
     global $CFG;
-    if ($CFG['PRINT_MODE'] !== 'cups') return [true, 'simulated', null];
-    if (!can_exec()) return [false, 'exec disabled', null];
-    $path = FILES_DIR . '/' . basename($job['file']);
-    $cmd = 'lp';
-    if ($CFG['PRINTER'] !== '') $cmd .= ' -d ' . escapeshellarg($CFG['PRINTER']);
-    $cmd .= ' -n ' . (int)$job['copies'];
-    $cmd .= ' -o fit-to-page';
-    $cmd .= $job['color']
-        ? ' -o print-color-mode=color -o ColorModel=RGB'
-        : ' -o print-color-mode=monochrome -o ColorModel=Gray';
-    $cmd .= ' ' . escapeshellarg($path) . ' 2>&1';
-    $out = [];
-    exec($cmd, $out, $rc);
-    $text = implode(' ', $out);
-    if ($rc !== 0) return [false, $text, null];
-    $id = preg_match('/request id is (\S+)/', $text, $m) ? $m[1] : null;
-    return [true, $text, $id];
-}
-
-// Is the CUPS job still in the queue?
-function printer_job_active($cupsId) {
-    if (!$cupsId || !can_exec()) return false;
-    $out = [];
-    exec('lpstat -o 2>/dev/null', $out);
-    foreach ($out as $line) if (strpos($line, $cupsId . ' ') === 0) return true;
-    return false;
-}
-
-// Advance timers: payment timeout, printing finished, done screen expiry.
-function tick(&$state) {
-    global $CFG;
-    $job = &$state['job'];
-    if (!$job) return;
-    $now = time();
-    if ($job['status'] === 'waiting_payment' && $job['paid'] == 0 && $now - $job['created'] > $CFG['PAY_TIMEOUT']) {
-        log_job($job, 'timeout');
-        delete_job_file($job);
-        $state = fresh_state();
-        return;
-    }
-    if ($job['status'] === 'printing') {
-        $finished = $CFG['PRINT_MODE'] === 'cups'
-            ? !printer_job_active($job['cups_id'] ?? null) && $now - $job['print_started'] >= 2
-            : $now - $job['print_started'] >= min(3 + $job['pages'] * $job['copies'], 15);
-        if ($finished) {
-            $job['status'] = 'done';
-            $job['done_at'] = $now;
-            delete_job_file($job);
-            log_job($job, 'printed');
-        }
-    }
-    if ($job['status'] === 'done' && $now - $job['done_at'] > 10) {
-        $state = fresh_state();
-    }
-    if ($job['status'] === 'error' && $now - $job['updated_at'] > 60) {
-        delete_job_file($job);
-        $state = fresh_state();
+    $st = db()->prepare("SELECT * FROM jobs WHERE status = 'created' AND created < ?");
+    $st->execute([time() - $CFG['UNPAID_EXPIRY']]);
+    foreach ($st->fetchAll() as $j) {
+        delete_job_file($j);
+        db()->prepare("UPDATE jobs SET status = 'expired', file = '' WHERE id = ?")->execute([$j['id']]);
     }
 }
 
-function public_job($job) {
-    if (!$job) return null;
+function public_job($j) {
     return [
-        'id' => $job['id'], 'name' => $job['name'], 'pages' => $job['pages'], 'copies' => $job['copies'],
-        'color' => $job['color'], 'amount' => $job['amount'], 'paid' => $job['paid'],
-        'status' => $job['status'], 'message' => $job['message'] ?? '',
-        'expires_in' => $job['status'] === 'waiting_payment' && $job['paid'] == 0
-            ? max(0, $GLOBALS['CFG']['PAY_TIMEOUT'] - (time() - $job['created'])) : null,
+        'id' => $j['id'], 'name' => $j['name'], 'pages' => (int)$j['pages'], 'copies' => (int)$j['copies'],
+        'color' => (bool)$j['color'], 'amount' => (int)$j['amount'], 'status' => $j['status'],
+        'message' => $j['message'],
     ];
 }
 
@@ -161,4 +166,10 @@ function json_out($data, $code = 200) {
     header('Cache-Control: no-store');
     echo json_encode($data);
     exit;
+}
+
+function base_url() {
+    $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
+    $dir = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'])), '/');
+    return ($https ? 'https' : 'http') . '://' . $_SERVER['HTTP_HOST'] . $dir . '/';
 }
