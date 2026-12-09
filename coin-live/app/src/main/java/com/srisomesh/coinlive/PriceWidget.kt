@@ -86,7 +86,7 @@ class PriceWidget : AppWidgetProvider() {
             mgr.updateAppWidget(id, v)
         }
 
-        private fun sparkline(pts: List<Double>, color: Int): Bitmap {
+        fun sparkline(pts: List<Double>, color: Int): Bitmap {
             val w = 330
             val h = 138
             val pad = 8f
