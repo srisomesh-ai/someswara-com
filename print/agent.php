@@ -33,6 +33,35 @@ case 'poll':
     $out['ext'] = pathinfo($j['file'], PATHINFO_EXTENSION);
     json_out(['ok' => true, 'job' => $out]);
 
+case 'list': // Provider app: waiting jobs + today's counts (also keeps the machine online)
+    $printer = mb_substr((string)($_POST['printer'] ?? ''), 0, 120);
+    db()->prepare('UPDATE machines SET last_seen = ?, printer_status = ? WHERE id = ?')->execute([time(), $printer, $m['id']]);
+    $st = db()->prepare("SELECT * FROM jobs WHERE machine_id = ? AND status IN ('paid','printing') ORDER BY paid_at LIMIT 50");
+    $st->execute([$m['id']]);
+    $jobs = [];
+    foreach ($st->fetchAll() as $j) {
+        $o = public_job($j);
+        $o['ext'] = pathinfo($j['file'], PATHINFO_EXTENSION);
+        $o['paid_at'] = (int)$j['paid_at'];
+        $o['payment'] = $j['rz_payment'] === 'counter' ? 'counter' : 'online';
+        $jobs[] = $o;
+    }
+    $t = db()->prepare("SELECT COUNT(*) n, COALESCE(SUM(pages*copies),0) p FROM jobs WHERE machine_id = ? AND status = 'done' AND done_at >= ?");
+    $t->execute([$m['id'], strtotime('today')]);
+    $today = $t->fetch();
+    json_out(['ok' => true, 'active' => (bool)$m['active'], 'name' => $m['name'], 'location' => $m['location'],
+        'jobs' => $jobs, 'today_jobs' => (int)$today['n'], 'today_pages' => (int)$today['p']]);
+
+case 'claim': // Provider app takes one job to print now
+    $j = machine_job($m, $_POST['j'] ?? '');
+    if (!$j || $j['status'] !== 'paid') json_out(['ok' => false, 'error' => 'job not waiting']);
+    $up = db()->prepare("UPDATE jobs SET status = 'printing', sent_at = ? WHERE id = ? AND status = 'paid'");
+    $up->execute([time(), $j['id']]);
+    if ($up->rowCount() !== 1) json_out(['ok' => false, 'error' => 'job already taken']);
+    $out = public_job(get_job($j['id']));
+    $out['ext'] = pathinfo($j['file'], PATHINFO_EXTENSION);
+    json_out(['ok' => true, 'job' => $out]);
+
 case 'file':
     $j = machine_job($m, $_GET['j'] ?? '');
     if (!$j || $j['status'] !== 'printing' || !$j['file'] || !is_file(FILES_DIR . '/' . $j['file'])) {

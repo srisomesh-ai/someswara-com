@@ -21,6 +21,7 @@ case 'machine':
         'price_bw' => $CFG['PRICE_BW'], 'price_color' => $CFG['PRICE_COLOR'],
         'max_copies' => $CFG['MAX_COPIES'], 'max_pages' => $CFG['MAX_PAGES'], 'max_mb' => $CFG['MAX_MB'],
         'types' => array_keys($ALLOWED), 'demo' => !$keys, 'brand' => $CFG['BRAND'],
+        'payment' => $CFG['PAYMENT_MODE'] === 'razorpay' ? 'razorpay' : 'counter',
     ]);
 
 case 'upload':
@@ -59,7 +60,8 @@ case 'upload':
     $name = mb_substr(preg_replace('/[^\p{L}\p{N} ._()-]/u', '', $f['name']), 0, 60);
 
     $order = null;
-    $keys = rz_keys();
+    $counter = $CFG['PAYMENT_MODE'] !== 'razorpay';
+    $keys = $counter ? null : rz_keys();
     if ($keys) {
         [$ok, $data] = rz_request('POST', 'orders', [
             'amount' => $amount * 100, 'currency' => 'INR', 'receipt' => $id,
@@ -75,6 +77,7 @@ case 'upload':
     db()->prepare("INSERT INTO jobs (id, machine_id, file, name, pages, copies, color, amount, status, rz_order, created)
         VALUES (?,?,?,?,?,?,?,?, 'created', ?, ?)")
         ->execute([$id, $m['id'], $stored, $name, $pages, $copies, $color, $amount, $order, time()]);
+    if ($counter) mark_paid($id, 'counter'); // goes straight to the shop's queue; paid at the counter
 
     json_out([
         'ok' => true, 'job' => public_job(get_job($id)),

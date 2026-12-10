@@ -148,6 +148,7 @@ if ($authed && isset($_GET['sticker'])) {
         <a href="sim.php?m=<?= h($m['code']) ?>&token=<?= h($m['token']) ?>" target="_blank"><button>Printer simulator</button></a>
         <form method="post" class="inline"><input type="hidden" name="a" value="toggle"><input type="hidden" name="id" value="<?= $m['id'] ?>"><button><?= $m['active'] ? 'Pause' : 'Resume' ?></button></form>
         <details><summary class="muted" style="cursor:pointer">Setup</summary>
+          <p class="muted">Provider app (shop PC) setup code: <code style="user-select:all"><?= h('SP1:' . rtrim(strtr(base64_encode(base_url() . '|' . $m['code'] . '|' . $m['token']), '+/', '-_'), '=')) ?></code></p>
           <p class="muted">Pi agent: <code>python3 kiosk_agent.py <?= h(base_url()) ?> <?= h($m['code']) ?> <?= h($m['token']) ?></code></p>
           <form method="post" class="row"><input type="hidden" name="a" value="edit_machine"><input type="hidden" name="id" value="<?= $m['id'] ?>">
             <input name="name" value="<?= h($m['name']) ?>"><input name="location" value="<?= h($m['location']) ?>"><button>Save</button></form>

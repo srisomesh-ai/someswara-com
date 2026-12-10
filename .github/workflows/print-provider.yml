@@ -1,0 +1,53 @@
+name: Self Print Provider (Windows)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "print-provider/**"
+      - ".github/workflows/print-provider.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: print-provider
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Get SumatraPDF (silent printing)
+        run: |
+          Invoke-WebRequest -Uri "https://www.sumatrapdfreader.org/dl/rel/3.5.2/SumatraPDF-3.5.2-64.zip" -OutFile sumatra.zip
+          Expand-Archive sumatra.zip -DestinationPath sumatra
+          Copy-Item (Get-ChildItem sumatra -Filter *.exe | Select-Object -First 1).FullName SumatraPDF.exe
+
+      - name: Build SelfPrintProvider.exe
+        run: |
+          python -m pip install --upgrade pip pyinstaller
+          pyinstaller --noconfirm --onefile --windowed --name SelfPrintProvider --add-binary "SumatraPDF.exe;." provider.py
+          Copy-Item dist/SelfPrintProvider.exe SelfPrintProvider.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SelfPrintProvider
+          path: print-provider/SelfPrintProvider.exe
+
+      - name: Publish as "latest" release (download on the shop PC)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: print-provider-latest
+          name: "Self Print Provider (build ${{ github.run_number }})"
+          body: "Download SelfPrintProvider.exe on the shop's Windows PC and run it. Paste the setup code from the admin page (Machines → Setup) and pick the printer."
+          files: print-provider/SelfPrintProvider.exe
+          make_latest: false
+          prerelease: false

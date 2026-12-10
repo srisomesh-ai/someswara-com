@@ -126,7 +126,8 @@ function options(error) {
       </div>
       <div class="line"><span>${plural(pages, 'page', 'pages')} × ${plural(copies, 'copy', 'copies')} × ₹${per}</span><span>${pages * copies} prints</span></div>
       <div class="line total"><span>Total</span><span>₹${total}</span></div>
-      <button class="btn" onclick="upload()">Pay ₹${total} and print</button>
+      <button class="btn" onclick="upload()">${M.payment === 'counter' ? 'Submit to shop' : 'Pay ₹' + total + ' and print'}</button>
+      ${M.payment === 'counter' ? `<p class="muted center" style="margin:8px 0 0">Pay ₹${total} at the shop counter</p>` : ''}
       ${error ? `<div class="err">${esc(error)}</div>` : ''}
     </div>`;
 }
@@ -150,6 +151,7 @@ function upload() {
     if (!r.ok) return options(r.error);
     job = r.job; rz = r.razorpay;
     localStorage.setItem(storeKey, job.id);
+    if (job.status === 'paid') return watch();
     payScreen();
     if (rz) openRazorpay();
   };
@@ -207,8 +209,10 @@ function showStatus(r) {
   const done = () => localStorage.removeItem(storeKey);
   if (j.status === 'created') { job = j; rz = r.razorpay; payScreen(); return false; }
   if (j.status === 'paid') {
-    app.innerHTML = `<div class="card center"><div class="spin"></div><h2 style="margin-top:14px">Payment received</h2>
-      <p class="muted">${r.ahead > 0 ? plural(r.ahead, 'job', 'jobs') + ' ahead of you. ' : ''}Sending to the machine…</p>
+    const counter = M.payment === 'counter';
+    app.innerHTML = `<div class="card center"><div class="spin"></div><h2 style="margin-top:14px">${counter ? 'Sent to the shop' : 'Payment received'}</h2>
+      <p class="muted">${r.ahead > 0 ? plural(r.ahead, 'job', 'jobs') + ' ahead of you. ' : ''}${counter ? 'Waiting to print…' : 'Sending to the machine…'}</p>
+      ${counter ? `<p class="muted">${plural(j.pages, 'page', 'pages')} × ${plural(j.copies, 'copy', 'copies')} · ${j.color ? 'Colour' : 'B&amp;W'} · pay ₹${j.amount} at the counter</p>` : ''}
       ${r.online ? '' : '<div class="note">The machine is reconnecting. Your print will start as soon as it is back.</div>'}</div>`;
     return true;
   }
@@ -220,7 +224,7 @@ function showStatus(r) {
   done();
   if (j.status === 'done') {
     app.innerHTML = `<div class="card center"><div class="icon" style="color:#15803d">✓</div><h2 style="margin-top:10px">Collect your prints</h2>
-      <p class="muted">Thank you! Your file has been deleted.</p>
+      <p class="muted">${M.payment === 'counter' ? 'Please pay ₹' + j.amount + ' at the counter. ' : ''}Thank you! Your file has been deleted.</p>
       <button class="btn ghost" onclick="location.reload()">Print another file</button></div>`;
   } else if (j.status === 'failed') {
     msg('!', 'Printer problem', `Your ₹${j.amount} payment is safe. Please contact the machine owner for a refund or reprint.`);

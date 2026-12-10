@@ -12,5 +12,6 @@ return [
     'OFFLINE_AFTER'   => 60,     // seconds without a machine poll = offline
     'UNPAID_EXPIRY'   => 1800,   // unpaid uploads deleted after 30 min
     'BRAND'           => 'Self Print',
+    'PAYMENT_MODE'    => 'counter', // 'counter' = customer submits, pays at the shop counter; 'razorpay' = pay online first
     'DEFAULT_ADMIN_PASS' => 'print@2026', // used until a password is set in Settings
 ];

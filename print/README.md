@@ -27,3 +27,12 @@ Each machine is a printer plus a Raspberry Pi with SIM internet (4G dongle). The
    `python3 kiosk_agent.py https://someswara.com/print/ <CODE> <TOKEN> [printer_name]`
 4. Make it start on boot (systemd service with `Restart=always`).
 5. Print the QR sticker from admin and stick it on the machine.
+
+## Shop PC (Windows) — Provider app
+Customers scan the shop QR, upload, and press **Submit to shop**. They pay at the counter (`PAYMENT_MODE = 'counter'` in `config.php`; set `'razorpay'` for online payment).
+The job arrives in **SelfPrintProvider.exe** on the shop PC:
+- **Auto print ON**: each job prints as soon as it arrives.
+- **Auto print OFF**: jobs wait in the list; press **Print**.
+
+Download: GitHub release `print-provider-latest` (built by `.github/workflows/print-provider.yml`, source in `print-provider/`).
+First run: paste the setup code from admin → Machines → Setup (`SP1:...`) and pick the printer. Printing is silent via bundled SumatraPDF; files are deleted after printing.
