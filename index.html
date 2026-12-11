@@ -3,251 +3,531 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Someswara — Entrepreneur, Trader, Independent Filmmaker & Software Builder in Visakhapatnam, India</title>
-<meta name="description" content="Someswara (Sri Somesh) from Visakhapatnam, India — founder of BharatGPS, crypto trader, independent filmmaker and inventor of Project BlueConnect. Open to investors, clients and collaborations.">
+<title>Someswara — Entrepreneur, Trader, Filmmaker & Software Builder in Visakhapatnam, India</title>
+<meta name="description" content="Someswara (Sri Somesh) from Visakhapatnam, India — founder of BharatGPS, ScanPlay, SitePitch, HamaraStaff & HamaraService, crypto trader, independent filmmaker and inventor of Project BlueConnect. One person. Many systems running.">
+<meta name="author" content="Someswara (Sri Somesh)">
 <link rel="canonical" href="https://someswara.com/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://someswara.com/">
+<meta property="og:title" content="Someswara OS — one person, many systems running">
+<meta property="og:description" content="Entrepreneur · Trader · Filmmaker · Builder from Visakhapatnam, India. Explore every product I run — live, like an operating system.">
+<meta property="og:site_name" content="someswara.com">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Person","name":"Someswara","alternateName":"Sri Somesh","url":"https://someswara.com","address":{"@type":"PostalAddress","addressLocality":"Visakhapatnam","addressRegion":"Andhra Pradesh","addressCountry":"IN"},"jobTitle":"Entrepreneur, Trader, Independent Filmmaker & Software Builder","sameAs":["https://instagram.com/srisomesh","https://facebook.com/srisomesh","https://youtube.com/@srisomesh"],"knowsAbout":["GPS fleet tracking","SaaS","Augmented Reality","Crypto derivatives trading","Independent filmmaking","Marine safety communication"]}
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 :root{
-  --bg:#FAFAFC;--card:#FFFFFF;--ink:#17202A;--muted:#5F6B76;--line:#E7EAF0;
-  --blue:#1A73E8;--green:#1E8E3E;--orange:#E8710A;--purple:#8430CE;
-  --radius:24px;--shadow:0 2px 16px rgba(23,32,42,.06);--shadow-hover:0 14px 44px rgba(23,32,42,.12);
+  --bg:#F2F4F8;--desk:#E9EDF4;--win:#FFFFFF;--ink:#17202A;--muted:#5F6B76;--line:#E2E6EE;
+  --bar:rgba(255,255,255,.82);--accent:#0A84FF;
+  --live:#30C553;--beta:#FFB020;--lab:#9B6CFF;--priv:#8E99A4;
+  --shadow:0 3px 18px rgba(23,32,42,.07);--shadow-hover:0 16px 48px rgba(23,32,42,.14);
+  --radius:18px;--mono:'JetBrains Mono',monospace;
 }
 *{margin:0;padding:0;box-sizing:border-box}
 html{scroll-behavior:smooth}
-body{background:var(--bg);color:var(--ink);font-family:'Outfit',sans-serif;line-height:1.6;-webkit-font-smoothing:antialiased}
+body{
+  background:
+    radial-gradient(900px 500px at 15% -5%, rgba(10,132,255,.07), transparent 60%),
+    radial-gradient(900px 500px at 95% 10%, rgba(155,108,255,.06), transparent 60%),
+    var(--bg);
+  color:var(--ink);font-family:'Inter',-apple-system,sans-serif;line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+}
 a{color:inherit}
+::selection{background:rgba(10,132,255,.2)}
 
-.site-header{position:sticky;top:0;z-index:80;background:rgba(250,250,252,.85);backdrop-filter:blur(18px);border-bottom:1px solid var(--line)}
-.header-in{max-width:1100px;margin:0 auto;padding:0 22px;display:flex;justify-content:space-between;align-items:center;height:60px}
-.logo{font-weight:800;font-size:1.08rem;text-decoration:none}
-.logo span{color:var(--blue)}
-nav ul{display:flex;gap:4px;list-style:none}
-nav a{text-decoration:none;color:var(--muted);font-size:.85rem;font-weight:600;padding:8px 14px;border-radius:12px;transition:all .2s}
-nav a:hover{color:var(--ink);background:#EEF1F6}
-nav a[aria-current="page"]{color:var(--blue);background:rgba(26,115,232,.1)}
-@media(max-width:680px){nav a{padding:6px 8px;font-size:.76rem}}
+/* ============ BOOT OVERLAY ============ */
+#boot{
+  position:fixed;inset:0;z-index:999;background:#0E1420;color:#9FD4A8;
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--mono);font-size:.92rem;
+  transition:opacity .5s ease;
+}
+#boot .inner{width:min(520px,86vw)}
+#boot .ln{opacity:0;animation:bootln .01s forwards;white-space:nowrap;overflow:hidden}
+#boot .ln:nth-child(1){animation-delay:.1s}
+#boot .ln:nth-child(2){animation-delay:.45s}
+#boot .ln:nth-child(3){animation-delay:.8s}
+#boot .ln:nth-child(4){animation-delay:1.15s}
+#boot .ln .ok{color:#5BD98A;font-weight:700}
+@keyframes bootln{to{opacity:1}}
+#boot .bar{margin-top:16px;height:4px;background:#1E2A3C;border-radius:99px;overflow:hidden}
+#boot .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#30C553,#0A84FF);animation:bootbar 1.5s ease forwards}
+@keyframes bootbar{to{width:100%}}
+#boot.done{opacity:0;pointer-events:none}
+@media(prefers-reduced-motion:reduce){#boot{display:none}}
 
-.rv{opacity:0;transform:translateY(22px);transition:opacity .65s ease,transform .65s ease}
+/* ============ MENU BAR ============ */
+.menubar{
+  position:sticky;top:0;z-index:90;height:46px;
+  background:var(--bar);backdrop-filter:blur(20px) saturate(1.8);
+  border-bottom:1px solid var(--line);
+  display:flex;align-items:center;gap:4px;padding:0 14px;
+  font-size:.82rem;font-weight:600;
+}
+.menubar .os{display:flex;align-items:center;gap:8px;font-weight:800;letter-spacing:-.01em;text-decoration:none;margin-right:8px}
+.menubar .os .orb{width:16px;height:16px;border-radius:50%;background:conic-gradient(from 40deg,#30C553,#0A84FF,#9B6CFF,#FFB020,#30C553)}
+.menubar nav{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+.menubar nav::-webkit-scrollbar{display:none}
+.menubar nav a{text-decoration:none;color:var(--muted);padding:6px 11px;border-radius:9px;white-space:nowrap;transition:all .15s}
+.menubar nav a:hover{background:rgba(23,32,42,.06);color:var(--ink)}
+.menubar .right{margin-left:auto;display:flex;align-items:center;gap:10px;color:var(--muted);font-family:var(--mono);font-size:.72rem}
+.menubar .sys{display:flex;align-items:center;gap:5px}
+.menubar .sys .led{width:7px;height:7px;border-radius:50%;background:var(--live);animation:blink 2.4s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.45}}
+@media(max-width:700px){.menubar .right .clock{display:none}}
+
+/* ============ GENERIC WINDOW ============ */
+.window{
+  background:var(--win);border:1px solid var(--line);border-radius:var(--radius);
+  box-shadow:var(--shadow);overflow:hidden;
+  transition:transform .3s cubic-bezier(.25,.1,.25,1),box-shadow .3s;
+}
+.window:hover{box-shadow:var(--shadow-hover)}
+.titlebar{
+  display:flex;align-items:center;gap:8px;height:38px;padding:0 14px;
+  background:linear-gradient(#FBFCFE,#F4F6FA);border-bottom:1px solid var(--line);
+}
+.dots{display:flex;gap:6px}
+.dots i{width:11px;height:11px;border-radius:50%}
+.dots i:nth-child(1){background:#FF5F57}.dots i:nth-child(2){background:#FEBC2E}.dots i:nth-child(3){background:#28C840}
+.titlebar .tname{font-family:var(--mono);font-size:.72rem;color:var(--muted);margin-inline:auto;transform:translateX(-20px)}
+.winbody{padding:26px}
+
+/* reveal */
+.rv{opacity:0;transform:translateY(22px);transition:opacity .6s ease,transform .6s ease}
 .rv.in{opacity:1;transform:none}
 @media(prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}}
 
-/* split hero: H1 left, identity panel right */
-.hero{max-width:1100px;margin:0 auto;padding:70px 22px 40px;display:grid;grid-template-columns:1.15fr .85fr;gap:44px;align-items:center}
-@media(max-width:820px){.hero{grid-template-columns:1fr;text-align:center;padding-top:50px}}
-.kicker{display:inline-flex;align-items:center;gap:8px;font-size:.8rem;font-weight:700;color:var(--blue);background:rgba(26,115,232,.1);border-radius:99px;padding:7px 16px;margin-bottom:18px}
-h1{font-size:clamp(2.2rem,5.6vw,3.6rem);font-weight:800;letter-spacing:-.03em;line-height:1.08}
-h1 em{font-style:normal;color:var(--blue)}
+/* ============ HERO ============ */
+.hero{max-width:1120px;margin:0 auto;padding:54px 20px 20px}
+.hero-win .winbody{padding:42px 34px;text-align:center}
+.prompt{font-family:var(--mono);font-size:.84rem;color:var(--accent);font-weight:700}
+.prompt .cur{display:inline-block;width:8px;height:1em;background:var(--accent);vertical-align:text-bottom;animation:blink 1s step-end infinite;margin-left:2px}
+h1{font-size:clamp(2.1rem,5.8vw,3.8rem);font-weight:800;letter-spacing:-.035em;line-height:1.07;margin-top:14px}
+h1 .grad{background:linear-gradient(90deg,#0A84FF,#9B6CFF);-webkit-background-clip:text;background-clip:text;color:transparent}
 h1 .loc{display:block;font-size:.4em;font-weight:600;color:var(--muted);margin-top:12px;letter-spacing:0}
-.hero .lede{margin-top:18px;color:var(--muted);font-size:1.08rem;max-width:520px}
-@media(max-width:820px){.hero .lede{margin-inline:auto}}
-.cta-row{margin-top:28px;display:flex;gap:12px;flex-wrap:wrap}
-@media(max-width:820px){.cta-row{justify-content:center}}
-.btn{display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-weight:700;font-size:.93rem;border-radius:14px;padding:13px 26px;transition:all .2s}
-.btn-primary{background:var(--blue);color:#fff}
-.btn-primary:hover{transform:translateY(-1px);box-shadow:0 10px 26px rgba(26,115,232,.35)}
-.btn-ghost{background:#fff;border:1.5px solid var(--line);color:var(--ink)}
-.btn-ghost:hover{border-color:var(--blue);color:var(--blue)}
+.hero .lede{margin-top:18px;color:var(--muted);font-size:1.1rem;max-width:640px;margin-inline:auto}
+.sysline{
+  margin-top:26px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;
+  font-family:var(--mono);font-size:.74rem;
+}
+.sysline span{
+  display:inline-flex;align-items:center;gap:7px;
+  background:var(--desk);border:1px solid var(--line);border-radius:99px;padding:7px 14px;font-weight:500;
+}
+.sysline .led{width:8px;height:8px;border-radius:50%}
+.cta-row{margin-top:30px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-weight:700;font-size:.93rem;border-radius:13px;padding:13px 26px;transition:all .2s}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 10px 28px rgba(10,132,255,.4)}
+.btn-ghost{background:var(--win);border:1.5px solid var(--line);color:var(--ink)}
+.btn-ghost:hover{border-color:var(--accent);color:var(--accent)}
 
-/* identity panel */
-.id-panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:28px;box-shadow:var(--shadow)}
-.id-top{display:flex;align-items:center;gap:16px;padding-bottom:18px;border-bottom:1px solid var(--line)}
-.avatar{width:64px;height:64px;border-radius:20px;background:conic-gradient(from 40deg,#1A73E8,#1E8E3E,#E8710A,#8430CE,#1A73E8);display:flex;align-items:center;justify-content:center}
-.avatar span{width:56px;height:56px;border-radius:16px;background:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.4rem}
-.id-top b{display:block;font-size:1.05rem}
-.id-top small{color:var(--muted)}
-.id-rows{list-style:none;padding-top:14px}
-.id-rows li{display:flex;align-items:center;gap:10px;padding:8px 0;font-size:.92rem;font-weight:500}
-.id-rows .dot{width:10px;height:10px;border-radius:50%}
-.d1{background:var(--green)} .d2{background:var(--blue)} .d3{background:var(--orange)} .d4{background:var(--purple)}
-.id-rows small{margin-left:auto;color:var(--muted);font-weight:400}
+/* ============ PROCESSES (roles) ============ */
+.wrap{max-width:1120px;margin:0 auto;padding:30px 20px 6px}
+.sec-label{display:flex;align-items:baseline;gap:12px;margin-bottom:16px}
+h2{font-size:1.45rem;font-weight:800;letter-spacing:-.02em}
+.sec-label .cmd{font-family:var(--mono);font-size:.74rem;color:var(--muted)}
+.procs{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+@media(max-width:900px){.procs{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:520px){.procs{grid-template-columns:1fr}}
+.proc{text-decoration:none;display:block}
+.proc .winbody{padding:20px 20px 18px}
+.proc .pid{font-family:var(--mono);font-size:.68rem;color:var(--muted)}
+.proc h3{font-size:1.06rem;font-weight:800;margin-top:6px}
+.proc p{color:var(--muted);font-size:.85rem;margin-top:4px}
+.proc .meter{margin-top:14px;height:5px;border-radius:99px;background:var(--desk);overflow:hidden}
+.proc .meter i{display:block;height:100%;width:0;border-radius:99px;transition:width 1.2s cubic-bezier(.25,.1,.25,1)}
+.proc.in .meter i{width:var(--w)}
+.proc.p-trade .meter i{background:var(--live)} .proc.p-biz .meter i{background:var(--accent)}
+.proc.p-film .meter i{background:var(--beta)} .proc.p-build .meter i{background:var(--lab)}
+.proc .open{margin-top:12px;font-size:.82rem;font-weight:700}
+.proc.p-trade .open{color:#1E8E3E}.proc.p-biz .open{color:var(--accent)}
+.proc.p-film .open{color:#D28A00}.proc.p-build .open{color:#7B4FE0}
 
-/* sections with numbered H2 rail */
-section{max-width:1100px;margin:0 auto;padding:44px 22px 6px}
-.sec-row{display:grid;grid-template-columns:200px 1fr;gap:30px;align-items:start}
-@media(max-width:820px){.sec-row{grid-template-columns:1fr}}
-.sec-label{position:sticky;top:80px}
-.sec-label .no{font-size:.8rem;font-weight:800;color:var(--muted);letter-spacing:.14em}
-h2{font-size:1.5rem;font-weight:800;letter-spacing:-.02em;line-height:1.2;margin-top:6px}
-h2.hue-g{color:var(--green)} h2.hue-b{color:var(--blue)} h2.hue-o{color:var(--orange)} h2.hue-p{color:var(--purple)}
-.sec-label p{margin-top:8px;color:var(--muted);font-size:.88rem}
+/* ============ APP GRID (projects) ============ */
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.fbtn{
+  border:1px solid var(--line);background:var(--win);color:var(--muted);
+  font-family:var(--mono);font-size:.74rem;font-weight:700;border-radius:99px;
+  padding:7px 15px;cursor:pointer;transition:all .15s;
+}
+.fbtn:hover{color:var(--ink);border-color:var(--muted)}
+.fbtn.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.apps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:980px){.apps{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:620px){.apps{grid-template-columns:1fr}}
+.app{display:block;text-decoration:none}
+.app .winbody{padding:20px;display:flex;flex-direction:column;min-height:168px}
+.app-top{display:flex;align-items:center;gap:12px}
+.app .icon{
+  width:44px;height:44px;border-radius:12px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;font-size:1.3rem;color:#fff;
+}
+.app h3{font-size:1rem;font-weight:800;letter-spacing:-.01em}
+.app .cat{font-family:var(--mono);font-size:.64rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.app .st{
+  margin-left:auto;display:inline-flex;align-items:center;gap:6px;
+  font-family:var(--mono);font-size:.64rem;font-weight:700;
+  border-radius:99px;padding:4px 10px;white-space:nowrap;
+}
+.st .led{width:7px;height:7px;border-radius:50%}
+.st.live{background:rgba(48,197,83,.12);color:#1E8E3E}.st.live .led{background:var(--live);animation:blink 2s ease-in-out infinite}
+.st.beta{background:rgba(255,176,32,.14);color:#B57700}.st.beta .led{background:var(--beta)}
+.st.lab{background:rgba(155,108,255,.13);color:#7B4FE0}.st.lab .led{background:var(--lab)}
+.st.priv{background:rgba(142,153,164,.14);color:#5F6B76}.st.priv .led{background:var(--priv)}
+.app p{color:var(--muted);font-size:.86rem;margin-top:12px;flex:1}
+.app .links{margin-top:12px;display:flex;gap:14px;flex-wrap:wrap;font-size:.84rem;font-weight:700}
+.app .links span,.app .links a{color:var(--accent);text-decoration:none}
+.app .links a:hover{text-decoration:underline}
+.app .links .locked{color:var(--muted);font-weight:600}
 
-.sec-cards{display:grid;gap:14px}
-.scard{display:block;text-decoration:none;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px 24px;box-shadow:var(--shadow);transition:all .25s}
-.scard:hover{transform:translateX(6px);box-shadow:var(--shadow-hover)}
-h3{font-size:1.08rem;font-weight:700}
-.scard p{color:var(--muted);font-size:.9rem;margin-top:4px}
-.scard .go{display:inline-block;margin-top:10px;font-weight:700;font-size:.86rem}
-.go.g{color:var(--green)} .go.b{color:var(--blue)} .go.o{color:var(--orange)} .go.p{color:var(--purple)}
+/* icon hues */
+.i-gps{background:linear-gradient(135deg,#E23B3B,#A61B1B)} .i-store{background:linear-gradient(135deg,#FF7B54,#E23B3B)}
+.i-staff{background:linear-gradient(135deg,#0A84FF,#005FCC)} .i-serv{background:linear-gradient(135deg,#00B3A4,#007A70)}
+.i-scan{background:linear-gradient(135deg,#7C3AED,#FF4D6D)} .i-pitch{background:linear-gradient(135deg,#FF9F0A,#E07000)}
+.i-blue{background:linear-gradient(135deg,#0B4F8A,#0A84FF)} .i-atma{background:linear-gradient(135deg,#2B2B33,#6B21A8)}
+.i-pavan{background:linear-gradient(135deg,#34C759,#1E8E3E)} .i-kalisi{background:linear-gradient(135deg,#5856D6,#2E2CA8)}
+.i-drishti{background:linear-gradient(135deg,#FF6482,#C7284C)} .i-print{background:linear-gradient(135deg,#17202A,#4A5663)}
+.i-trader{background:linear-gradient(135deg,#30C553,#13782E)} .i-crm{background:linear-gradient(135deg,#8E8E93,#5A5A60)}
+.i-hr{background:linear-gradient(135deg,#B06AB3,#7B2FB5)} .i-ivr{background:linear-gradient(135deg,#FF2D55,#B01236)}
+.i-reel{background:linear-gradient(135deg,#FFB020,#D28A00)}
 
-/* blueconnect feature */
-.feature{max-width:1100px;margin:36px auto 0;padding:0 22px}
-.feature-in{display:grid;grid-template-columns:auto 1fr auto;gap:20px;align-items:center;background:linear-gradient(120deg,#0B2A44,#1A73E8);color:#EAF4FF;border-radius:var(--radius);padding:28px 30px;text-decoration:none;transition:transform .25s}
-.feature-in:hover{transform:translateY(-3px)}
-@media(max-width:700px){.feature-in{grid-template-columns:1fr;text-align:center}}
-.feature .em{font-size:2.3rem}
-.feature h3{color:#fff;font-size:1.2rem}
-.feature p{color:#BCD6F2;font-size:.9rem;margin-top:4px}
-.feature .go{font-weight:800;color:#8FC3FF;white-space:nowrap}
+/* ============ DOCK / CONTACT ============ */
+.dockwrap{max-width:1120px;margin:0 auto;padding:36px 20px 70px;text-align:center}
+.dock-title{font-size:1.45rem;font-weight:800;letter-spacing:-.02em}
+.dock-sub{color:var(--muted);margin-top:6px;font-size:.95rem}
+.dock{
+  margin:22px auto 0;display:inline-flex;gap:14px;align-items:end;
+  background:var(--bar);backdrop-filter:blur(16px);
+  border:1px solid var(--line);border-radius:26px;padding:14px 20px;
+  box-shadow:var(--shadow);
+}
+.dock a{
+  display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;
+  font-size:.68rem;font-weight:700;color:var(--muted);
+  transition:transform .18s cubic-bezier(.25,.1,.25,1);
+}
+.dock a .di{
+  width:56px;height:56px;border-radius:16px;display:flex;align-items:center;justify-content:center;
+  font-size:1.6rem;color:#fff;box-shadow:0 4px 14px rgba(23,32,42,.15);
+}
+.dock a:hover{transform:translateY(-8px) scale(1.06)}
+.d-wa{background:linear-gradient(135deg,#25D366,#128C7E)}
+.d-mail{background:linear-gradient(135deg,#0A84FF,#005FCC)}
+.d-ig{background:linear-gradient(135deg,#F58529,#DD2A7B 60%,#8134AF)}
+.d-fb{background:linear-gradient(135deg,#1877F2,#0B5FCC)}
+.d-yt{background:linear-gradient(135deg,#FF0033,#B8001F)}
 
-.band{max-width:1100px;margin:44px auto 0;padding:0 22px 60px;text-align:center}
-.band blockquote{font-size:clamp(1.15rem,2.8vw,1.5rem);font-weight:700;letter-spacing:-.015em;max-width:720px;margin:0 auto;line-height:1.5}
-.band blockquote b{color:var(--blue)}
-.band cite{display:block;margin-top:10px;color:var(--muted);font-size:.88rem;font-style:normal}
-
-.site-footer{border-top:1px solid var(--line);padding:28px 22px;text-align:center;color:var(--muted);font-size:.85rem}
-.site-footer a{color:var(--blue);text-decoration:none}
+footer{border-top:1px solid var(--line);padding:26px 20px;text-align:center;color:var(--muted);font-size:.83rem;background:var(--win)}
+footer a{color:var(--accent);text-decoration:none}
+footer .ver{font-family:var(--mono);font-size:.7rem;margin-top:4px}
 </style>
 </head>
 <body>
 
-<header class="site-header">
-  <div class="header-in">
-    <a class="logo" href="/">Somes<span>wara</span></a>
-    <nav aria-label="Main">
-      <ul>
-        <li><a href="/" aria-current="page">Home</a></li>
-        <li><a href="/trader">Trader</a></li>
-        <li><a href="/entrepreneur">Entrepreneur</a></li>
-        <li><a href="/hobby">Hobby</a></li>
-        <li><a href="/projects">Projects</a></li>
-        <li><a href="/contact">Contact</a></li>
-      </ul>
-    </nav>
+<!-- boot screen -->
+<div id="boot" aria-hidden="true">
+  <div class="inner">
+    <div class="ln">&gt; someswara-os v3.0 booting…</div>
+    <div class="ln">&gt; loading ventures <span class="ok">[OK]</span></div>
+    <div class="ln">&gt; markets · films · inventions <span class="ok">[OK]</span></div>
+    <div class="ln">&gt; welcome, visitor.</div>
+    <div class="bar"><i></i></div>
+  </div>
+</div>
+
+<!-- menu bar -->
+<header class="menubar">
+  <a class="os" href="/"><span class="orb"></span>SomeswaraOS</a>
+  <nav aria-label="Main">
+    <a href="/trader">Trader</a>
+    <a href="/entrepreneur">Entrepreneur</a>
+    <a href="/hobby">Films</a>
+    <a href="#apps">Projects</a>
+    <a href="/blueconnect">BlueConnect</a>
+    <a href="/contact">Contact</a>
+  </nav>
+  <div class="right">
+    <span class="sys"><span class="led"></span>all systems live</span>
+    <span class="clock" id="clock"></span>
   </div>
 </header>
 
 <main>
-  <!-- split hero with single keyword-rich H1 -->
+  <!-- HERO -->
   <div class="hero">
-    <div>
-      <span class="kicker">🤝 Hundreds of problems. One solution — me.</span>
-      <h1>Entrepreneur, Trader, Filmmaker & <em>Software Builder</em>
-        <span class="loc">Someswara (Sri Somesh) · Visakhapatnam, India</span>
-      </h1>
-      <p class="lede">Starting a business? Entering the markets? Building an app? Celebrating an occasion? Approach me — then see what I've already built.</p>
-      <div class="cta-row">
-        <a class="btn btn-primary" href="/contact">Approach me</a>
-        <a class="btn btn-ghost" href="/projects">See my works</a>
+    <div class="window hero-win rv in">
+      <div class="titlebar"><div class="dots"><i></i><i></i><i></i></div><span class="tname">~/someswara/welcome</span></div>
+      <div class="winbody">
+        <div class="prompt">$ whoami<span class="cur"></span></div>
+        <h1>One person. <span class="grad">Many systems running.</span>
+          <span class="loc">Someswara (Sri Somesh) — Entrepreneur · Trader · Filmmaker · Builder · Visakhapatnam, India</span>
+        </h1>
+        <p class="lede">This website runs like my life does — an operating system with many programs alive at once. Businesses, trading engines, films and inventions. Open any app below; everything is real and most of it is live right now.</p>
+        <div class="sysline">
+          <span><i class="led" style="background:var(--live)"></i> 9 products LIVE</span>
+          <span><i class="led" style="background:var(--beta)"></i> 1 invention field-tested</span>
+          <span><i class="led" style="background:var(--lab)"></i> 3 in the lab</span>
+        </div>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="/contact">Approach me</a>
+          <a class="btn btn-ghost" href="#apps">Open the app grid ↓</a>
+        </div>
       </div>
     </div>
-    <aside class="id-panel rv" aria-label="At a glance">
-      <div class="id-top">
-        <div class="avatar"><span>S</span></div>
-        <div><b>Someswara</b><small>Builder of businesses, tools & songs</small></div>
-      </div>
-      <ul class="id-rows">
-        <li><span class="dot d1"></span> Crypto F&O Trader <small>algo + manual</small></li>
-        <li><span class="dot d2"></span> Founder — BharatGPS <small>+ 2 SaaS products</small></li>
-        <li><span class="dot d3"></span> Independent Filmmaker <small>as "Sri Somesh"</small></li>
-        <li><span class="dot d4"></span> 10+ shipped projects <small>built by hand</small></li>
-      </ul>
-    </aside>
   </div>
 
-  <!-- 01 Trader -->
-  <section aria-labelledby="h-trader">
-    <div class="sec-row rv">
-      <div class="sec-label">
-        <div class="no">01 / TRADING</div>
-        <h2 class="hue-g" id="h-trader">Markets are my daily classroom</h2>
-        <p>Crypto perpetual futures, risk-first.</p>
-      </div>
-      <div class="sec-cards">
-        <a class="scard" href="/trader">
-          <h3>Funding-rate strategies & my own trading robot</h3>
-          <p>I fade over-leveraged crowds with strict stop-losses — and built Somu Trader, an auto-trading engine that enforces discipline by code, not emotion.</p>
-          <span class="go g">Explore my trading world →</span>
-        </a>
-      </div>
+  <!-- PROCESSES -->
+  <section class="wrap" aria-labelledby="h-proc">
+    <div class="sec-label"><h2 id="h-proc">Running processes</h2><span class="cmd">$ ps -me</span></div>
+    <div class="procs">
+      <a class="proc p-biz window rv" href="/entrepreneur" style="--w:92%">
+        <div class="winbody">
+          <div class="pid">PID 001 · since 2019</div>
+          <h3>🚀 Entrepreneur</h3>
+          <p>Founder of BharatGPS + 4 more live products serving customers across India.</p>
+          <div class="meter"><i></i></div>
+          <span class="open">Open /entrepreneur →</span>
+        </div>
+      </a>
+      <a class="proc p-trade window rv" href="/trader" style="--w:84%">
+        <div class="winbody">
+          <div class="pid">PID 002 · daemon, 24/7</div>
+          <h3>📈 Trader</h3>
+          <p>Crypto perpetual futures — funding-rate strategies, my own robot, risk first.</p>
+          <div class="meter"><i></i></div>
+          <span class="open">Open /trader →</span>
+        </div>
+      </a>
+      <a class="proc p-film window rv" href="/hobby" style="--w:70%">
+        <div class="winbody">
+          <div class="pid">PID 003 · rendering…</div>
+          <h3>🎬 Filmmaker</h3>
+          <p>Independent films as Sri Somesh — written, directed and produced with AI-powered techniques.</p>
+          <div class="meter"><i></i></div>
+          <span class="open">Open /films →</span>
+        </div>
+      </a>
+      <a class="proc p-build window rv" href="#apps" style="--w:97%">
+        <div class="winbody">
+          <div class="pid">PID 004 · always on</div>
+          <h3>🛠️ Builder</h3>
+          <p>17 products designed, coded and shipped by hand — the proof is the grid below.</p>
+          <div class="meter"><i></i></div>
+          <span class="open">Open the grid ↓</span>
+        </div>
+      </a>
     </div>
   </section>
 
-  <!-- 02 Entrepreneur -->
-  <section aria-labelledby="h-biz">
-    <div class="sec-row rv">
-      <div class="sec-label">
-        <div class="no">02 / BUSINESS</div>
-        <h2 class="hue-b" id="h-biz">I build businesses that solve real problems</h2>
-        <p>Live, revenue-generating products.</p>
+  <!-- APP GRID -->
+  <section class="wrap" id="apps" aria-labelledby="h-apps">
+    <div class="sec-label"><h2 id="h-apps">Installed apps — everything I've built</h2><span class="cmd">$ ls /ventures</span></div>
+    <div class="filters" role="group" aria-label="Filter projects">
+      <button class="fbtn on" data-f="all">ALL (17)</button>
+      <button class="fbtn" data-f="live">● LIVE</button>
+      <button class="fbtn" data-f="beta">● INVENTION</button>
+      <button class="fbtn" data-f="lab">● IN THE LAB</button>
+      <button class="fbtn" data-f="priv">● PRIVATE</button>
+    </div>
+    <div class="apps">
+
+      <div class="app window rv" data-s="live">
+        <div class="winbody">
+          <div class="app-top"><span class="icon i-gps">🛰️</span><span><h3>BharatGPS</h3><span class="cat">GPS Fleet Tracking</span></span><span class="st live"><i class="led"></i>LIVE</span></div>
+          <p>My flagship company — live vehicle tracking, geofencing, school-bus solutions and route monitoring across Andhra Pradesh & Telangana.</p>
+          <div class="links"><a href="https://bharatgps.com" target="_blank" rel="noopener">bharatgps.com →</a></div>
+        </div>
       </div>
-      <div class="sec-cards">
-        <a class="scard" href="/entrepreneur">
-          <h3>BharatGPS — GPS fleet tracking across India</h3>
-          <p>Live tracking, geofencing, school-bus solutions, CRM and HR — a complete ecosystem built and operated by my team in Visakhapatnam.</p>
-          <span class="go b">See my businesses →</span>
-        </a>
-        <a class="scard" href="/entrepreneur">
-          <h3>HamaraStaff & HamaraService</h3>
-          <p>Field-staff tracking SaaS and a home-services marketplace — portals plus Android apps, serving real customers daily.</p>
-          <span class="go b">Investors & partners welcome →</span>
-        </a>
+
+      <div class="app window rv" data-s="live">
+        <div class="winbody">
+          <div class="app-top"><span class="icon i-store">🛒</span><span><h3>Bharat GPS Store</h3><span class="cat">E-commerce</span></span><span class="st live"><i class="led"></i>LIVE</span></div>
+          <p>Online GPS tracker store — browse, buy and get doorstep delivery across India, with the customer app on Google Play.</p>
+          <div class="links"><a href="https://bharatgpstracker.com" target="_blank" rel="noopener">bharatgpstracker.com →</a> <a href="https://play.google.com/store/apps/details?id=com.bharatgpstrackerclient.android" target="_blank" rel="noopener">Android app →</a></div>
+        </div>
       </div>
+
+      <div class="app window rv" data-s="live">
+        <div class="winbody">
+          <div class="app-top"><span class="icon i-scan">📸</span><span><h3>ScanPlay</h3><span class="cat">Augmented Reality</span></span><span class="st live"><i class="led"></i>LIVE</span></div>
+          <p>Point your phone at a printed photo and it plays a video — AR platform with its own apps, studio, and a distributor network.</p>
+          <div class="links"><a href="https://scanplay.in" target="_blank" rel="noopener">scanplay.in →</a> <a href="https://play.google.com/store/apps/details?id=in.scanplay.app" target="_blank" rel="noopener">ScanPlay app →</a> <a href="https://play.google.com/store/apps/details?id=in.scanplay.camera" target="_blank" rel="noopener">ScanPlay Cam →</a></div>
+        </div>
+      </div>
+
+      <div class="app window rv" data-s="live">
+        <div class="winbody">
+          <div class="app-top"><span class="icon i-pitch">🏪</span><span><h3>SitePitch</h3><span class="cat">Website Builder</span></span><span class="st live"><i class="led"></i>LIVE</span></div>
+          <p>Instant professional websites for local businesses — generated from their Google profile and pitched to the owner on WhatsApp.</p>
+          <div class="links"><a href="https://sitepitch.in" target="_blank" rel="noopener">sitepitch.in →</a></div>
+        </div>
+      </div>
+
+      <div class="app window rv" data-s="live">
+        <div class="winbody">
+          <div class="app-top"><span class="icon i-staff">🧭</span><span><h3>HamaraStaff</h3><span class="cat">SaaS</span></span><span class="st live"><i class="led"></i>LIVE</span></div>
+          <p>Field-staff attendance & visit-tracking SaaS — GPS-verified check-ins that make payroll honest and transparent.</p>
+          <div class="links"><a href="https://hamarastaff.com" target="_blank" rel="noopener">hamarastaff.com →</a> <a href="https://play.google.com/store/apps/details?id=com.hamarastaff.app" target="_blank" rel="noopener">Android app →</a></div>
+        </div>
+      </div>
+
+      <div class="app window rv" data-s="live">
+        <div class="winbody">
+          <div class="app-top"><span class="icon i-serv">🏠</span><span><h3>HamaraService</h3><span class="cat">Marketplace</span></span><span class="st live"><i class="led"></i>LIVE</span></div>
+          <p>Home-services marketplace connecting customers with verified providers — trusted help in a few taps.</p>
+          <div class="links"><a href="https://hamaraservice.com" target="_blank" rel="noopener">hamaraservice.com →</a> <a href="https://hamaraservice.com/app/" target="_blank" rel="noopener">Open the app →</a></div>
+        </div>
+      </div>
+
+      <div class="app window rv" data-s="beta">
+        <div class="winbody">
+          <div class="app-top"><span class="icon i-blue">🌊</span><span><h3>Project BlueConnect</h3><span class="cat">Invention · Marine Safety</span></span><span class="st beta"><i class="led"></i>PROTOTYPE</span></div>
+          <p>A lifeline for fishermen beyond the mobile network — SOS, live GPS and free text messages at sea. Field-tested and working.</p>
+          <div class="links"><a href="/blueconnect">Read the story →</a></div>
+        </div>
+      </div>
+
+      <div class="app window rv" data-s="live">
+        <div class="winbody">
+          <div class="app-top"><span class="icon i-atma">👻</span><span><h3>ATMA</h3><span class="cat">AR Horror Game</span></span><span class="st live"><i class="led"></i>PLAYABLE</span></div>
+          <p>An augmented-reality horror experience that haunts your real surroundings — play it in your browser, if you dare.</p>
+          <div class="links"><a href="/atma.html">Play ATMA →</a></div>
+        </div>
+      </div>
+
+      <div class="app window rv" data-s="live">
+        <div class="winbody">
+          <div class="app-top"><span class="icon i-pavan">🏢</span><span><h3>Pavan Midway App</h3><span class="cat">Community</span></span><span class="st live"><i class="led"></i>LIVE</span></div>
+          <p>Society management for a 140-flat community — visitor QR gate passes, complaints, notices and push alerts.</p>
+          <div class="links"><a href="https://linen-oyster-283741.hostingersite.com" target="_blank" rel="noopener">Visit the app →</a></div>
+        </div>
+      </div>
+
+      <div class="app window rv" data-s="live">
+        <div class="winbody">
+          <div class="app-top"><span class="icon i-kalisi">🔐</span><span><h3>Bharat App</h3><span class="cat">Messenger</span></span><span class="st live"><i class="led"></i>LIVE</span></div>
+          <p>Privacy-first messenger — no phone number needed, end-to-end encryption, voice calls, groups and status stories.</p>
+          <div class="links"><a href="https://kalisi.app" target="_blank" rel="noopener">Download the app →</a></div>
+        </div>
+      </div>
+
+      <div class="app window rv" data-s="lab">
+        <div class="winbody">
+          <div class="app-top"><span class="icon i-drishti">👁️</span><span><h3>Drishti</h3><span class="cat">Accessibility · AI Vision</span></span><span class="st lab"><i class="led"></i>IN THE LAB</span></div>
+          <p>Camera guidance for blind users — speaks what's ahead, how close it is, and greets enrolled people by name. Works fully offline.</p>
+          <div class="links"><a href="/downloads/Drishti.apk" download>Download APK (test build) →</a></div>
+        </div>
+      </div>
+
+      <div class="app window rv" data-s="lab">
+        <div class="winbody">
+          <div class="app-top"><span class="icon i-print">🖨️</span><span><h3>Self Print</h3><span class="cat">Kiosk Hardware + Software</span></span><span class="st lab"><i class="led"></i>IN THE LAB</span></div>
+          <p>Self-service print kiosks — scan a QR, upload, pay online and print with no human involved. Sold as a ready business-in-a-box.</p>
+          <div class="links"><span class="locked">Pilot stage 🧪</span></div>
+        </div>
+      </div>
+
+      <div class="app window rv" data-s="lab">
+        <div class="winbody">
+          <div class="app-top"><span class="icon i-reel">🎞️</span><span><h3>ReelCut</h3><span class="cat">Video Editor</span></span><span class="st lab"><i class="led"></i>IN THE LAB</span></div>
+          <p>Auto beat-synced video editor — feed it event clips and a song, get a stylish reel cut to the rhythm, rendered on the phone.</p>
+          <div class="links"><a href="/downloads/ReelCut.apk" download>Download APK →</a></div>
+        </div>
+      </div>
+
+      <div class="app window rv" data-s="priv">
+        <div class="winbody">
+          <div class="app-top"><span class="icon i-ivr">📞</span><span><h3>AI Call Agent</h3><span class="cat">Voice AI</span></span><span class="st priv"><i class="led"></i>IN SERVICE</span></div>
+          <p>An AI receptionist that answers Bharat GPS customer calls in Telugu — checks vehicles on live servers, advises renewals, raises tasks.</p>
+          <div class="links"><span class="locked">Powering my business 🔒</span></div>
+        </div>
+      </div>
+
+      <div class="app window rv" data-s="priv">
+        <div class="winbody">
+          <div class="app-top"><span class="icon i-trader">🤖</span><span><h3>Somu Trader</h3><span class="cat">Trading Robot</span></span><span class="st priv"><i class="led"></i>PRIVATE</span></div>
+          <p>My auto-trading engine — funding-fade algorithm, live positions, balance-based sizing and stop-loss verification, 24/7.</p>
+          <div class="links"><span class="locked">Private trading tool 🔒</span></div>
+        </div>
+      </div>
+
+      <div class="app window rv" data-s="priv">
+        <div class="winbody">
+          <div class="app-top"><span class="icon i-crm">🗂️</span><span><h3>TaskManager CRM</h3><span class="cat">Operations</span></span><span class="st priv"><i class="led"></i>IN SERVICE</span></div>
+          <p>The CRM my whole company runs on — tasks, payments, claims with photo proof, WhatsApp renewals and lead capture.</p>
+          <div class="links"><span class="locked">Internal business tool 🔒</span></div>
+        </div>
+      </div>
+
+      <div class="app window rv" data-s="priv">
+        <div class="winbody">
+          <div class="app-top"><span class="icon i-hr">🧾</span><span><h3>HR & Payroll System</h3><span class="cat">HR Tech</span></span><span class="st priv"><i class="led"></i>IN SERVICE</span></div>
+          <p>Attendance, salaries, commissions and payslips for my team — computed in minutes, not days. Multi-tenant SaaS planned.</p>
+          <div class="links"><span class="locked">Internal · SaaS planned 🔒</span></div>
+        </div>
+      </div>
+
     </div>
   </section>
 
-  <!-- 03 Music -->
-  <section aria-labelledby="h-music">
-    <div class="sec-row rv">
-      <div class="sec-label">
-        <div class="no">03 / FILMS</div>
-        <h2 class="hue-o" id="h-music">When the laptop closes, the camera rolls</h2>
-        <p>Independent filmmaking as Sri Somesh.</p>
-      </div>
-      <div class="sec-cards">
-        <a class="scard" href="/hobby">
-          <h3>Independent films — written, directed and produced by me</h3>
-          <p>Storytelling is my oxygen. I make independent films hands-on, using modern AI-powered production techniques to do what big studios do — on my own.</p>
-          <span class="go o">See my film work →</span>
-        </a>
-      </div>
+  <!-- DOCK -->
+  <div class="dockwrap" id="contact-dock">
+    <h2 class="dock-title">Open a connection</h2>
+    <p class="dock-sub">Investor, client, collaborator or learner — pick your port. I personally reply to every message.</p>
+    <div class="dock rv in">
+      <a href="https://wa.me/917330984620?text=Hi%20Someswara%2C%20I%20found%20you%20through%20someswara.com" target="_blank" rel="noopener"><span class="di d-wa">💬</span>WhatsApp</a>
+      <a href="mailto:someswararao.pyla@gmail.com"><span class="di d-mail">✉️</span>Email</a>
+      <a href="https://instagram.com/srisomesh" target="_blank" rel="noopener"><span class="di d-ig">📸</span>Instagram</a>
+      <a href="https://facebook.com/srisomesh" target="_blank" rel="noopener"><span class="di d-fb">👥</span>Facebook</a>
+      <a href="https://youtube.com/@srisomesh" target="_blank" rel="noopener"><span class="di d-yt">▶️</span>YouTube</a>
     </div>
-  </section>
-
-  <!-- 04 Projects -->
-  <section aria-labelledby="h-proj">
-    <div class="sec-row rv">
-      <div class="sec-label">
-        <div class="no">04 / SOFTWARE</div>
-        <h2 class="hue-p" id="h-proj">Designed, coded and shipped by hand</h2>
-        <p>Every product born from field experience.</p>
-      </div>
-      <div class="sec-cards">
-        <a class="scard" href="/projects">
-          <h3>CRMs, messengers, community apps, AR platforms</h3>
-          <p>TaskManager CRM, Kalisi messenger, Pavan Midway society app, ScanPlay-style AR experiences and more — need a solution? I deliver fast.</p>
-          <span class="go p">Browse all projects →</span>
-        </a>
-      </div>
-    </div>
-  </section>
-
-  <!-- BlueConnect feature -->
-  <div class="feature rv">
-    <a class="feature-in" href="/blueconnect">
-      <span class="em">🌊</span>
-      <span>
-        <h3>Ongoing invention: Project BlueConnect</h3>
-        <p>A lifeline for fishermen beyond the mobile network — SOS, GPS and free text messaging at sea. Working field-tested prototype.</p>
-      </span>
-      <span class="go">Read the story →</span>
-    </a>
-  </div>
-
-  <div class="band rv">
-    <blockquote>"I believe one person can live <b>many lives at once</b> — you just have to refuse to choose."</blockquote>
-    <cite>— Someswara (Sri Somesh) · Visakhapatnam</cite>
   </div>
 </main>
 
-<footer class="site-footer">
-  © 2026 Someswara · Visakhapatnam, India · <a href="https://instagram.com/srisomesh">Instagram</a> · <a href="/blueconnect">Project BlueConnect</a> · someswara.com
+<footer>
+  © 2026 Someswara · Visakhapatnam, India · <a href="/blueconnect">Project BlueConnect</a> · <a href="/contact">Contact</a>
+  <div class="ver">someswara-os v3.0 · uptime: one lifetime · built by its own user</div>
 </footer>
 
 <script>
+/* boot screen (once per visitor session) */
+(function(){
+  const b=document.getElementById('boot');
+  let seen=false;
+  try{seen=sessionStorage.getItem('booted')==='1';}catch(e){}
+  if(seen||matchMedia('(prefers-reduced-motion: reduce)').matches){b.remove();return;}
+  setTimeout(()=>{b.classList.add('done');try{sessionStorage.setItem('booted','1');}catch(e){}
+    setTimeout(()=>b.remove(),600);},1800);
+})();
+
+/* clock */
+(function(){
+  const c=document.getElementById('clock');
+  function tick(){const d=new Date();
+    c.textContent=d.toLocaleDateString('en-IN',{day:'2-digit',month:'short'})+' '+d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});}
+  tick();setInterval(tick,30000);
+})();
+
+/* scroll reveal (+ meter fill) */
 const io=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}})},{threshold:.1});
 document.querySelectorAll('.rv').forEach(el=>io.observe(el));
+
+/* app filters */
+document.querySelectorAll('.fbtn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.fbtn').forEach(b=>b.classList.remove('on'));
+    btn.classList.add('on');
+    const f=btn.dataset.f;
+    document.querySelectorAll('.app').forEach(a=>{
+      a.style.display=(f==='all'||a.dataset.s===f)?'':'none';
+    });
+  });
+});
 </script>
 </body>
 </html>

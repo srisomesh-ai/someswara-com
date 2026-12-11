@@ -15,3 +15,6 @@ RewriteRule ^hobby/?$ /hobby.html [L]
 RewriteRule ^projects/?$ /projects.html [L]
 RewriteRule ^contact/?$ /contact.html [L]
 RewriteRule ^agent-reach/?$ /agent-reach.html [L]
+
+# APK downloads served with the right type
+AddType application/vnd.android.package-archive .apk
