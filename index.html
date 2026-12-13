@@ -183,6 +183,7 @@ h2{font-size:1.45rem;font-weight:800;letter-spacing:-.02em}
 .app .links{margin-top:12px;display:flex;gap:14px;flex-wrap:wrap;font-size:.84rem;font-weight:700}
 .app .links span,.app .links a{color:var(--accent);text-decoration:none}
 .app .links a:hover{text-decoration:underline}
+.app .links .dl-count{color:var(--muted);font-style:normal;font-weight:600}
 .app .links .locked{color:var(--muted);font-weight:600}
 
 /* icon hues */
@@ -436,7 +437,7 @@ footer .ver{font-family:var(--mono);font-size:.7rem;margin-top:4px}
         <div class="winbody">
           <div class="app-top"><span class="icon i-reel">🎞️</span><span><h3>ReelCut</h3><span class="cat">Video Editor</span></span><span class="st lab"><i class="led"></i>IN THE LAB</span></div>
           <p>Auto beat-synced video editor — feed it event clips and a song, get a stylish reel cut to the rhythm, rendered on the phone.</p>
-          <div class="links"><a href="/downloads/ReelCut.apk" download>Download APK →</a></div>
+          <div class="links"><a href="/downloads/ReelCut.apk" download>Download APK →</a><em class="dl-count" id="rc-count" hidden></em></div>
         </div>
       </div>
 
@@ -516,6 +517,12 @@ footer .ver{font-family:var(--mono);font-size:.7rem;margin-top:4px}
 /* scroll reveal (+ meter fill) */
 const io=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}})},{threshold:.1});
 document.querySelectorAll('.rv').forEach(el=>io.observe(el));
+
+/* ReelCut download count */
+fetch('/downloads/count.php',{cache:'no-store'}).then(r=>r.json()).then(d=>{
+  const n=d.reelcut|0, el=document.getElementById('rc-count');
+  if(n>0){el.textContent=n.toLocaleString('en-IN')+(n===1?' download':' downloads');el.hidden=false;}
+}).catch(()=>{});
 
 /* app filters */
 document.querySelectorAll('.fbtn').forEach(btn=>{

@@ -16,5 +16,11 @@ RewriteRule ^projects/?$ /projects.html [L]
 RewriteRule ^contact/?$ /contact.html [L]
 RewriteRule ^agent-reach/?$ /agent-reach.html [L]
 
+# ReelCut downloads are counted (owner, 13 Dec 2026): short link and the APK link go through the counter,
+# which sends the browser on to the APK with ?c=1 (served as is)
+RewriteRule ^reelcut/?$ /downloads/get.php?app=reelcut [L]
+RewriteCond %{QUERY_STRING} !(^|&)c=1(&|$)
+RewriteRule ^downloads/ReelCut\.apk$ /downloads/get.php?app=reelcut [L]
+
 # APK downloads served with the right type
 AddType application/vnd.android.package-archive .apk
