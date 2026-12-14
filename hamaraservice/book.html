@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Book a home service | HamaraService</title>
+<meta name="description" content="Book trusted home services in Visakhapatnam: nursing, doctor visits, lab tests, beauticians, electricians, plumbers, painters and more.">
+<meta name="theme-color" content="#0E7C66">
+<link rel="stylesheet" href="form.css">
+</head>
+<body>
+<header class="top"><div class="in">
+  <a class="logo" href="./">Hamara<span>Service</span></a>
+  <h1>Book a home service<span class="te">ఇంటి వద్ద సేవ బుక్ చేయండి</span></h1>
+  <p>Tell us what you need. We'll call you back with a verified worker and the price.</p>
+</div></header>
+
+<main class="wrap">
+<form data-type="customer" novalidate>
+  <div class="card">
+    <label class="f" for="service">What do you need? <span class="req">*</span><span class="te">మీకు ఏ సేవ కావాలి?</span></label>
+    <select id="service" name="service" data-fill="services"><option value="">Choose a service</option></select>
+
+    <label class="f">When? <span class="te">ఎప్పుడు?</span></label>
+    <div class="chips">
+      <label class="chip"><input type="radio" name="when" value="Today"><span>Today<small>ఈ రోజు</small></span></label>
+      <label class="chip"><input type="radio" name="when" value="Tomorrow"><span>Tomorrow<small>రేపు</small></span></label>
+      <label class="chip"><input type="radio" name="when" value="This week"><span>This week<small>ఈ వారం</small></span></label>
+      <label class="chip"><input type="radio" name="when" value="Just asking price"><span>Just asking price<small>ధర తెలుసుకోవాలి</small></span></label>
+    </div>
+
+    <label class="f">Best time <span class="te">అనుకూల సమయం</span></label>
+    <div class="chips">
+      <label class="chip"><input type="radio" name="slot" value="Morning"><span>Morning<small>ఉదయం</small></span></label>
+      <label class="chip"><input type="radio" name="slot" value="Afternoon"><span>Afternoon<small>మధ్యాహ్నం</small></span></label>
+      <label class="chip"><input type="radio" name="slot" value="Evening"><span>Evening<small>సాయంత్రం</small></span></label>
+      <label class="chip"><input type="radio" name="slot" value="Any time"><span>Any time<small>ఎప్పుడైనా</small></span></label>
+    </div>
+
+    <label class="f" for="details">Anything we should know? <span class="te">వివరాలు (ఉంటే)</span></label>
+    <textarea id="details" name="details" maxlength="600" placeholder="e.g. 2 bedroom painting, fan not working, injection at home"></textarea>
+    <div class="hint">Please don't write medical reports or ID numbers here.</div>
+  </div>
+
+  <div class="card">
+    <label class="f" for="name">Your name <span class="req">*</span><span class="te">మీ పేరు</span></label>
+    <input type="text" id="name" name="name" maxlength="60" autocomplete="name">
+
+    <label class="f" for="mobile">Mobile number <span class="req">*</span><span class="te">మొబైల్ నంబర్</span></label>
+    <input type="tel" id="mobile" name="mobile" inputmode="tel" maxlength="16" autocomplete="tel" placeholder="10-digit number">
+    <label class="check"><input type="checkbox" name="same_wa" checked> This number is on WhatsApp</label>
+    <div class="dep"><label class="f" for="whatsapp">WhatsApp number</label>
+      <input type="tel" id="whatsapp" name="whatsapp" inputmode="tel" maxlength="16"></div>
+
+    <label class="f" for="area">Your area <span class="req">*</span><span class="te">మీ ఏరియా</span></label>
+    <select id="area" name="area" data-fill="areas"><option value="">Choose your area</option></select>
+    <div id="areaOtherBox"><label class="f" for="area_other">Which area?</label><input type="text" id="area_other" name="area_other" maxlength="80"></div>
+
+    <label class="f" for="address">House no. / street / landmark <span class="te">చిరునామా / ల్యాండ్‌మార్క్</span></label>
+    <input type="text" id="address" name="address" maxlength="200" autocomplete="street-address">
+
+    <label class="f" for="ref">Referral code (if any)</label>
+    <input type="text" id="ref" name="ref" maxlength="40">
+    <input type="hidden" name="source">
+    <div class="hp" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+  </div>
+
+  <div class="card">
+    <label class="check"><input type="checkbox" name="consent"> <span>I agree that HamaraService can call or WhatsApp me about this request. <span class="req">*</span><span class="te">ఈ రిక్వెస్ట్ గురించి నన్ను కాల్ / WhatsApp చేయవచ్చు.</span></span></label>
+    <label class="check"><input type="checkbox" name="offers"> <span>Also send me offers and new services on WhatsApp (optional). You can stop any time by replying STOP.<span class="te">ఆఫర్లు కూడా పంపండి (ఐచ్ఛికం)</span></span></label>
+    <button class="btn" type="submit" data-label="Send request">Send request</button>
+    <div class="err" id="err" hidden></div>
+    <a class="btn wa" id="waFallback" hidden target="_blank" rel="noopener">Send on WhatsApp</a>
+  </div>
+</form>
+
+<div class="card done" id="done" hidden>
+  <div class="tick">✓</div>
+  <h2>Request received<span class="te">మీ రిక్వెస్ట్ అందింది</span></h2>
+  <div class="id" id="doneId"></div>
+  <p>We'll call you soon. For a faster reply, send it to us on WhatsApp too.</p>
+  <a class="btn wa" id="doneWa" target="_blank" rel="noopener">Chat on WhatsApp</a>
+  <a class="btn ghost" id="doneShare" target="_blank" rel="noopener">Share with family &amp; friends</a>
+  <p class="small"><a href="book.html">Book another service</a></p>
+</div>
+</main>
+<footer>HamaraService · Visakhapatnam · <a href="join.html">Work with us</a></footer>
+<script src="lists.js"></script>
+<script src="form.js"></script>
+</body>
+</html>

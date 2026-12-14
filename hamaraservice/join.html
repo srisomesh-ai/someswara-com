@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Join as a service provider | HamaraService</title>
+<meta name="description" content="Nurses, beauticians, electricians, plumbers, painters and other skilled workers in Visakhapatnam: get regular home-service jobs with HamaraService.">
+<meta name="theme-color" content="#0E7C66">
+<link rel="stylesheet" href="form.css">
+</head>
+<body>
+<header class="top"><div class="in">
+  <a class="logo" href="./">Hamara<span>Service</span></a>
+  <h1>Get work near your home<span class="te">మీ ఇంటి దగ్గరే పని పొందండి</span></h1>
+  <p>Join as a service provider. We send you customers in your area. Joining is free.</p>
+</div></header>
+
+<main class="wrap">
+<form data-type="provider" novalidate>
+  <div class="card">
+    <label class="f" for="name">Your name <span class="req">*</span><span class="te">మీ పేరు</span></label>
+    <input type="text" id="name" name="name" maxlength="60" autocomplete="name">
+
+    <label class="f" for="mobile">Mobile number <span class="req">*</span><span class="te">మొబైల్ నంబర్</span></label>
+    <input type="tel" id="mobile" name="mobile" inputmode="tel" maxlength="16" autocomplete="tel" placeholder="10-digit number">
+    <label class="check"><input type="checkbox" name="same_wa" checked> This number is on WhatsApp</label>
+    <div class="dep"><label class="f" for="whatsapp">WhatsApp number</label>
+      <input type="tel" id="whatsapp" name="whatsapp" inputmode="tel" maxlength="16"></div>
+
+    <label class="f">Gender <span class="te">లింగం</span></label>
+    <div class="chips">
+      <label class="chip"><input type="radio" name="gender" value="Female"><span>Female<small>స్త్రీ</small></span></label>
+      <label class="chip"><input type="radio" name="gender" value="Male"><span>Male<small>పురుషుడు</small></span></label>
+      <label class="chip"><input type="radio" name="gender" value="Prefer not to say"><span>Prefer not to say</span></label>
+    </div>
+    <div class="hint">Many customers ask for a lady nurse or beautician, so this helps us send you the right jobs.</div>
+  </div>
+
+  <div class="card">
+    <label class="f">What work do you do? <span class="req">*</span><span class="te">మీరు చేసే పనులు (ఒకటి కంటే ఎక్కువ ఎంచుకోవచ్చు)</span></label>
+    <div class="chips" data-fill="services" data-name="services"></div>
+
+    <div id="medBox">
+      <label class="f" for="registration">Nursing / medical registration no. <span class="te">రిజిస్ట్రేషన్ నంబర్</span></label>
+      <input type="text" id="registration" name="registration" maxlength="60">
+      <div class="hint">Needed for doctors. For nurses, physiotherapists and lab technicians it helps you get verified faster.</div>
+    </div>
+
+    <label class="f">Experience <span class="req">*</span><span class="te">అనుభవం</span></label>
+    <div class="chips">
+      <label class="chip"><input type="radio" name="experience" value="Less than 1 year"><span>Less than 1 yr</span></label>
+      <label class="chip"><input type="radio" name="experience" value="1-3 years"><span>1–3 yrs</span></label>
+      <label class="chip"><input type="radio" name="experience" value="3-5 years"><span>3–5 yrs</span></label>
+      <label class="chip"><input type="radio" name="experience" value="5-10 years"><span>5–10 yrs</span></label>
+      <label class="chip"><input type="radio" name="experience" value="10+ years"><span>10+ yrs</span></label>
+    </div>
+
+    <label class="f">You work as <span class="te">మీరు</span></label>
+    <div class="chips">
+      <label class="chip"><input type="radio" name="work_type" value="Individual"><span>Individual<small>ఒక్కరే</small></span></label>
+      <label class="chip"><input type="radio" name="work_type" value="Team"><span>With a team<small>టీమ్‌తో</small></span></label>
+      <label class="chip"><input type="radio" name="work_type" value="Shop / agency"><span>Shop / agency<small>షాప్ / ఏజెన్సీ</small></span></label>
+    </div>
+    <div id="teamBox" class="row2">
+      <div><label class="f" for="business">Business name</label><input type="text" id="business" name="business" maxlength="80"></div>
+      <div><label class="f" for="team_size">Team size</label><input type="text" id="team_size" name="team_size" inputmode="numeric" maxlength="10"></div>
+    </div>
+
+    <label class="f" for="charges">Your usual charges <span class="te">మీ సాధారణ ఛార్జీలు</span></label>
+    <input type="text" id="charges" name="charges" maxlength="120" placeholder="e.g. ₹500 per visit, ₹15 per sq ft">
+  </div>
+
+  <div class="card">
+    <label class="f">Areas where you can work <span class="req">*</span><span class="te">మీరు పని చేయగల ఏరియాలు</span></label>
+    <div class="chips" data-fill="areas" data-name="areas"></div>
+
+    <label class="f">When are you free? <span class="te">ఎప్పుడు అందుబాటులో ఉంటారు?</span></label>
+    <div class="chips">
+      <label class="chip"><input type="radio" name="availability" value="Full time"><span>Full time<small>పూర్తి సమయం</small></span></label>
+      <label class="chip"><input type="radio" name="availability" value="Part time"><span>Part time<small>పార్ట్ టైమ్</small></span></label>
+      <label class="chip"><input type="radio" name="availability" value="Weekends only"><span>Weekends only<small>వారాంతం మాత్రమే</small></span></label>
+    </div>
+
+    <div class="row2">
+      <div><label class="f">Own two-wheeler? <span class="te">సొంత బైక్?</span></label>
+        <div class="chips"><label class="chip"><input type="radio" name="vehicle" value="Yes"><span>Yes</span></label><label class="chip"><input type="radio" name="vehicle" value="No"><span>No</span></label></div></div>
+      <div><label class="f">Own tools / kit? <span class="te">సొంత పనిముట్లు?</span></label>
+        <div class="chips"><label class="chip"><input type="radio" name="tools" value="Yes"><span>Yes</span></label><label class="chip"><input type="radio" name="tools" value="No"><span>No</span></label></div></div>
+    </div>
+
+    <label class="f">Languages you speak <span class="te">మీరు మాట్లాడే భాషలు</span></label>
+    <div class="chips">
+      <label class="chip"><input type="checkbox" name="languages" value="Telugu"><span>Telugu</span></label>
+      <label class="chip"><input type="checkbox" name="languages" value="Hindi"><span>Hindi</span></label>
+      <label class="chip"><input type="checkbox" name="languages" value="English"><span>English</span></label>
+      <label class="chip"><input type="checkbox" name="languages" value="Odia"><span>Odia</span></label>
+    </div>
+
+    <label class="f" for="about">About your work (optional) <span class="te">మీ పని గురించి</span></label>
+    <textarea id="about" name="about" maxlength="600" placeholder="e.g. 6 years in a hospital ICU; bridal makeup; interior and exterior painting"></textarea>
+
+    <label class="f" for="heard">How did you hear about us?</label>
+    <select id="heard" name="heard">
+      <option value="">Choose</option><option>Friend / another worker</option><option>WhatsApp</option><option>Facebook / Instagram</option><option>Poster / QR code</option><option>Other</option>
+    </select>
+
+    <label class="f" for="ref">Referral code (if any)</label>
+    <input type="text" id="ref" name="ref" maxlength="40">
+    <input type="hidden" name="source">
+    <div class="hp" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+  </div>
+
+  <div class="card">
+    <p class="small" style="margin-top:0">🔒 Don't type your Aadhaar or bank details here. We check your ID and certificates in person before you get jobs.<span class="te">ఆధార్ / బ్యాంక్ వివరాలు ఇక్కడ రాయవద్దు.</span></p>
+    <label class="check"><input type="checkbox" name="consent"> <span>I agree that HamaraService can call or WhatsApp me about joining and about jobs, and check my ID and certificates before listing me. <span class="req">*</span><span class="te">చేరడం, పనుల గురించి నన్ను కాల్ / WhatsApp చేయవచ్చు.</span></span></label>
+    <label class="check"><input type="checkbox" name="offers"> <span>Send me training and offer updates on WhatsApp (optional).</span></label>
+    <button class="btn" type="submit" data-label="Join HamaraService">Join HamaraService</button>
+    <div class="err" id="err" hidden></div>
+    <a class="btn wa" id="waFallback" hidden target="_blank" rel="noopener">Send on WhatsApp</a>
+  </div>
+</form>
+
+<div class="card done" id="done" hidden>
+  <div class="tick">✓</div>
+  <h2>You're signed up!<span class="te">మీరు నమోదు అయ్యారు!</span></h2>
+  <div class="id" id="doneId"></div>
+  <p>Our team will call you to verify your details. Keep your ID proof and certificates ready.</p>
+  <a class="btn wa" id="doneWa" target="_blank" rel="noopener">Message us on WhatsApp</a>
+  <a class="btn ghost" id="doneShare" target="_blank" rel="noopener">Invite other skilled workers</a>
+  <p class="small">Share your link with friends who do good work.</p>
+</div>
+</main>
+<footer>HamaraService · Visakhapatnam · <a href="book.html">Book a service</a></footer>
+<script src="lists.js"></script>
+<script src="form.js"></script>
+</body>
+</html>

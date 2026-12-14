@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Sign-ups | HamaraService admin</title>
+<link rel="stylesheet" href="form.css">
+<style>
+.wrap{max-width:980px}
+.top .in{max-width:980px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.top h1{margin:0;font-size:20px}
+.top button{background:transparent;border:1px solid #ffffff88;color:#fff;border-radius:8px;padding:6px 10px;font:inherit;cursor:pointer}
+.tabs{display:flex;gap:8px;margin-bottom:12px}
+.tabs button{flex:1;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;font-weight:600;cursor:pointer}
+.tabs button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.tools{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:8px;margin-bottom:10px}
+@media(max-width:700px){.tools{grid-template-columns:1fr 1fr}.tools input{grid-column:1/-1}}
+.tools select,.tools input{padding:9px 10px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.bar .count{color:var(--muted);font-size:14px;margin-right:auto}
+.sbtn{padding:8px 12px;border-radius:9px;border:1px solid var(--brand);background:#fff;color:var(--brand);font:inherit;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none;display:inline-block}
+.sbtn.fill{background:var(--brand);color:#fff}
+.sbtn.wa{border-color:#1FA855;color:#1FA855}
+.sbtn.red{border-color:var(--warn);color:var(--warn)}
+.item{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+.item .h{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.item .nm{font-weight:700;font-size:16.5px}
+.item .meta{color:var(--muted);font-size:13px}
+.item .what{margin:6px 0;font-size:14.5px}
+.item .what b{font-weight:600}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--brand2);margin:2px 4px 2px 0}
+.st{font-size:13px;padding:5px 8px;border-radius:8px;width:auto}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.notes{margin-top:8px;font-size:14px;min-height:40px}
+.match{font-size:13px;color:var(--muted);margin-top:6px}
+.match a{color:var(--brand)}
+.empty{text-align:center;color:var(--muted);padding:30px}
+.login{max-width:380px;margin:30px auto}
+details.set{margin-top:20px}
+</style>
+</head>
+<body>
+<header class="top"><div class="in"><h1>HamaraService sign-ups</h1><button id="logout" hidden>Log out</button></div></header>
+<main class="wrap">
+  <div class="card login" id="login" hidden>
+    <h2 id="loginTitle">Log in</h2>
+    <p class="small" id="loginHint"></p>
+    <input type="password" id="pw" placeholder="Password" autocomplete="current-password">
+    <button class="btn" id="loginBtn" style="margin-top:12px">Log in</button>
+    <div class="err" id="loginErr" hidden></div>
+  </div>
+
+  <div id="app" hidden>
+    <div class="tabs">
+      <button data-tab="customers" class="on">Customers <span id="nC"></span></button>
+      <button data-tab="providers">Providers <span id="nP"></span></button>
+    </div>
+    <div class="tools">
+      <input type="text" id="q" placeholder="Search name, mobile, notes…">
+      <select id="fService"><option value="">All services</option></select>
+      <select id="fArea"><option value="">All areas</option></select>
+      <select id="fStatus"><option value="">All statuses</option></select>
+    </div>
+    <div class="bar">
+      <span class="count" id="count"></span>
+      <button class="sbtn" id="reload">Refresh</button>
+      <button class="sbtn fill" id="csv">Download Excel (CSV)</button>
+    </div>
+    <div id="list"></div>
+
+    <details class="set card">
+      <summary><b>Settings</b></summary>
+      <label class="f" for="mail">Email me each new sign-up</label>
+      <input type="email" id="mail" placeholder="you@example.com">
+      <label class="f" for="newpw">New admin password (leave empty to keep)</label>
+      <input type="password" id="newpw" autocomplete="new-password">
+      <button class="sbtn fill" id="saveSet" style="margin-top:10px">Save settings</button>
+      <p class="small">Form links to share: <a href="book.html" target="_blank">book.html</a> (customers) and <a href="join.html" target="_blank">join.html</a> (providers). Add <code>?src=poster</code> or <code>?src=facebook</code> to see where each sign-up came from.</p>
+    </details>
+  </div>
+</main>
+<script src="lists.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>
