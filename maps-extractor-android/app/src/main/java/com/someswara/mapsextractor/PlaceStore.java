@@ -72,6 +72,12 @@ public final class PlaceStore {
         return places.size();
     }
 
+    public synchronized int phoneCount() {
+        int n = 0;
+        for (JSONObject p : places.values()) if (!p.optString("phone").isEmpty()) n++;
+        return n;
+    }
+
     public synchronized JSONObject find(String id) {
         return places.get(id);
     }

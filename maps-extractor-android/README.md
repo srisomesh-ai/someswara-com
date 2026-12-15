@@ -18,6 +18,16 @@ reviews, plus code, coordinates and the Maps link.
    **Share vCard**, **Add to Contacts**, **Copy phones** or **Share list**.
    Tapping a phone number opens the dialer.
 
+### City run (a whole city, hands-free)
+1. Tap **City run**. Type the city (e.g. `Hyderabad`), optionally a list of areas (one per line,
+   e.g. `Ameerpet`, `Kukatpally`), and keep or edit the 47 built-in business types.
+2. Tap **Start new**. The app runs every search (type × area) one after another, with full details
+   if that box is ticked. Keep the phone on charge with the app open; the screen stays on.
+3. Tap **Stop** to pause. Progress is saved, so after a stop, crash or restart tap
+   **City run → Resume** to carry on from the same search.
+4. Export from **Results** as usual. Without full details it's about 1 minute per search;
+   with full details add 1–2 s per new business.
+
 Results from every search are kept in the app (duplicates merged) until **Clear all**.
 
 ## How it works

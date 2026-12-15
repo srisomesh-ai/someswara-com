@@ -2,7 +2,12 @@ package com.someswara.mapsextractor;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.text.InputType;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
@@ -30,6 +35,7 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -46,7 +52,7 @@ public class MainActivity extends Activity {
 
     private WebView web;
     private TextView status;
-    private Button startBtn, resultsBtn;
+    private Button startBtn, resultsBtn, cityBtn;
     private CheckBox detailedBox;
     private EditText maxEdit;
     private ProgressBar loading;
@@ -66,6 +72,32 @@ public class MainActivity extends Activity {
     private boolean currentInjected;
     private int detailTotal, detailDone, phonesFound;
     private String query = "";
+
+    // City run: many searches one after another, saved so it can resume.
+    static final String[] CATEGORIES = {
+        "electrician", "plumber", "carpenter", "painter", "AC repair", "RO water purifier service",
+        "washing machine repair", "refrigerator repair", "CCTV installation", "interior designer",
+        "home cleaning service", "pest control", "packers and movers", "water tank cleaning",
+        "beauty parlour", "unisex salon", "makeup artist", "mehendi artist", "tailor",
+        "home nursing service", "physiotherapy clinic", "diagnostic centre", "clinic",
+        "apartment complex", "hostel", "PG accommodation", "old age home",
+        "tours and travels", "car rental", "taxi service", "bus operator", "ambulance service",
+        "driving school", "school", "transport company", "logistics company", "JCB rental",
+        "crane service", "water tanker supply", "construction company", "building material supplier",
+        "courier service", "two wheeler showroom", "car showroom", "car service centre",
+        "used car dealer", "vehicle insurance agent"};
+    private static final long SEARCH_TIMEOUT_MS = 240000;
+    private SharedPreferences prefs;
+    private boolean batch, listInjectPending;
+    private final List<String> batchQ = new ArrayList<>();
+    private int batchIdx;
+    private final Runnable batchNext = this::startBatchSearch;
+    private final Runnable searchTimeout = () -> {
+        if (batch && phase == Phase.LIST) {
+            web.evaluateJavascript("window.__gmxStop=true;", null);
+            listFinished(runIds.size(), "timeout", null);
+        }
+    };
 
     private final Runnable detailTimeout = () -> {
         if (phase == Phase.DETAILS) nextDetail();
@@ -87,6 +119,8 @@ public class MainActivity extends Activity {
         detailedBox = findViewById(R.id.detailed);
         maxEdit = findViewById(R.id.max);
         loading = findViewById(R.id.loading);
+        cityBtn = findViewById(R.id.city);
+        prefs = getSharedPreferences("cityrun", MODE_PRIVATE);
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -129,6 +163,13 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 loading.setVisibility(View.GONE);
+                if (batch && phase == Phase.LIST && listInjectPending && url != null && url.contains("/maps/")) {
+                    listInjectPending = false;
+                    // Wait for the results (or a single place) to render, then read the list.
+                    view.evaluateJavascript(listJs + "\n;window.__gmxStop=false;(function w(n){"
+                            + "if(document.querySelector('a.hfpxzc')||location.href.indexOf('/maps/place/')>=0||n>=60){setTimeout(function(){__gmxList({max:" + maxValue() + "});},3000);}"
+                            + "else setTimeout(function(){w(n+1);},500);})(0);", null);
+                }
                 if (phase == Phase.DETAILS && currentToken != null && !currentInjected
                         && url != null && url.contains("/maps/place/")) {
                     currentInjected = true;
@@ -141,6 +182,8 @@ public class MainActivity extends Activity {
             if (phase == Phase.IDLE) start(); else stop();
         });
         resultsBtn.setOnClickListener(v -> startActivity(new Intent(this, ResultsActivity.class)));
+        cityBtn.setOnClickListener(v -> showCityDialog());
+        loadBatch();
 
         if (savedInstanceState != null) web.restoreState(savedInstanceState);
         else web.loadUrl(HOME);
@@ -199,6 +242,7 @@ public class MainActivity extends Activity {
 
     private void stop() {
         stopRequested = true;
+        if (batch && phase == Phase.IDLE) { ui.removeCallbacks(batchNext); finish("Paused."); return; }
         setStatus("Stopping…");
         if (phase == Phase.LIST) {
             web.evaluateJavascript("window.__gmxStop=true;", null);
@@ -210,6 +254,7 @@ public class MainActivity extends Activity {
 
     private void listFinished(int count, String reason, String url) {
         if (phase != Phase.LIST) return;
+        ui.removeCallbacks(searchTimeout);
         if ("nolist".equals(reason)) {
             if (url != null && url.contains("/maps/place/")) {
                 // A single place is open: save just this one.
@@ -264,7 +309,7 @@ public class MainActivity extends Activity {
         if (stopRequested || queue.isEmpty()) {
             store.save();
             String msg = (stopRequested ? "Stopped" : "Done") + ": full details for " + detailDone + " of " + detailTotal + " places.";
-            if (returnUrl != null) web.loadUrl(returnUrl);
+            if (returnUrl != null && !batch) web.loadUrl(returnUrl);
             finish(msg);
             return;
         }
@@ -303,10 +348,152 @@ public class MainActivity extends Activity {
         phase = Phase.IDLE;
         currentToken = null;
         ui.removeCallbacks(detailTimeout);
+        ui.removeCallbacks(searchTimeout);
         store.save();
+        if (batch) {
+            if (!stopRequested) {
+                batchIdx++;
+                saveBatch();
+                refreshCount();
+                if (batchIdx < batchQ.size()) {
+                    setStatus("City run " + batchIdx + "/" + batchQ.size() + " done · " + store.phoneCount() + " phones. Next search…");
+                    ui.postDelayed(batchNext, 2500 + random.nextInt(2000));
+                    return;
+                }
+                batch = false;
+                setRunningUi(false);
+                setStatus("City run finished: " + batchQ.size() + " searches, " + store.phoneCount() + " phones. Tap Results to export.");
+                clearBatch();
+                return;
+            }
+            batch = false;
+            setRunningUi(false);
+            setStatus("City run paused at " + batchIdx + "/" + batchQ.size() + ". Tap City run → Resume to continue.");
+            refreshCount();
+            return;
+        }
         setRunningUi(false);
         setStatus(msg + " Tap Results to export.");
         refreshCount();
+    }
+
+    // ---------- city run ----------
+
+    private int maxValue() {
+        try { return Math.max(1, Integer.parseInt(maxEdit.getText().toString().trim())); } catch (Exception e) { return 100; }
+    }
+
+    private void showCityDialog() {
+        int pad = (int) (16 * getResources().getDisplayMetrics().density);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(pad, pad / 2, pad, 0);
+        EditText city = field(box, "City, e.g. Hyderabad", prefs.getString("last_city", ""), false);
+        TextView l1 = new TextView(this);
+        l1.setText("Areas (one per line, optional). Bigger cities give more results with areas.");
+        box.addView(l1);
+        EditText areas = field(box, "Ameerpet\nKukatpally\nSecunderabad", prefs.getString("last_areas", ""), true);
+        TextView l2 = new TextView(this);
+        l2.setText("Business types (one per line)");
+        box.addView(l2);
+        EditText cats = field(box, "", prefs.getString("last_cats", String.join("\n", CATEGORIES)), true);
+        cats.setMaxLines(8);
+        ScrollView sv = new ScrollView(this);
+        sv.addView(box);
+        AlertDialog.Builder b = new AlertDialog.Builder(this)
+                .setTitle("City run")
+                .setView(sv)
+                .setPositiveButton("Start new", (d, w) -> {
+                    String c = city.getText().toString().trim();
+                    List<String> as = lines(areas.getText().toString());
+                    List<String> cs = lines(cats.getText().toString());
+                    if (c.isEmpty() || cs.isEmpty()) { Toast.makeText(this, "Enter a city and at least one business type", Toast.LENGTH_LONG).show(); return; }
+                    prefs.edit().putString("last_city", c).putString("last_areas", areas.getText().toString())
+                            .putString("last_cats", cats.getText().toString()).apply();
+                    batchQ.clear();
+                    for (String cat : cs) {
+                        if (as.isEmpty()) batchQ.add(cat + " in " + c);
+                        else for (String a : as) batchQ.add(cat + " near " + a + (a.toLowerCase().contains(c.toLowerCase()) ? "" : " " + c));
+                    }
+                    batchIdx = 0;
+                    saveBatch();
+                    startBatch();
+                })
+                .setNegativeButton("Cancel", null);
+        if (!batchQ.isEmpty() && batchIdx < batchQ.size()) {
+            b.setNeutralButton("Resume " + batchIdx + "/" + batchQ.size(), (d, w) -> startBatch());
+        }
+        b.show();
+    }
+
+    private EditText field(LinearLayout box, String hint, String value, boolean multi) {
+        EditText e = new EditText(this);
+        e.setHint(hint);
+        e.setText(value);
+        if (multi) {
+            e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+            e.setMinLines(3);
+            e.setMaxLines(6);
+        } else {
+            e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+            e.setSingleLine(true);
+        }
+        box.addView(e);
+        return e;
+    }
+
+    private static List<String> lines(String s) {
+        List<String> out = new ArrayList<>();
+        for (String l : s.split("[\\n,]")) { l = l.trim(); if (!l.isEmpty() && !out.contains(l)) out.add(l); }
+        return out;
+    }
+
+    private void startBatch() {
+        hideKeyboard();
+        batch = true;
+        stopRequested = false;
+        setRunningUi(true);
+        startBatchSearch();
+    }
+
+    private void startBatchSearch() {
+        if (!batch) return;
+        if (stopRequested || batchIdx >= batchQ.size()) { finish(stopRequested ? "Paused." : "Done."); return; }
+        String q = batchQ.get(batchIdx);
+        runIds.clear();
+        queue.clear();
+        detailDone = 0;
+        phonesFound = 0;
+        wantDetails = detailedBox.isChecked();
+        phase = Phase.LIST;
+        listInjectPending = true;
+        setStatus("Search " + (batchIdx + 1) + "/" + batchQ.size() + ": " + q + " · " + store.phoneCount() + " phones");
+        String enc;
+        try { enc = URLEncoder.encode(q, "UTF-8").replace("+", "%20"); } catch (Exception e) { enc = q; }
+        web.loadUrl("https://www.google.com/maps/search/" + enc + "?hl=en");
+        ui.postDelayed(searchTimeout, SEARCH_TIMEOUT_MS);
+    }
+
+    private void saveBatch() {
+        prefs.edit().putString("batch_q", new JSONArray(batchQ).toString()).putInt("batch_idx", batchIdx).apply();
+    }
+
+    private void loadBatch() {
+        batchQ.clear();
+        try {
+            JSONArray a = new JSONArray(prefs.getString("batch_q", "[]"));
+            for (int i = 0; i < a.length(); i++) batchQ.add(a.getString(i));
+        } catch (Exception ignored) { }
+        batchIdx = prefs.getInt("batch_idx", 0);
+        if (!batchQ.isEmpty() && batchIdx < batchQ.size()) {
+            setStatus("Unfinished city run (" + batchIdx + "/" + batchQ.size() + "). Tap City run → Resume.");
+        }
+    }
+
+    private void clearBatch() {
+        prefs.edit().remove("batch_q").remove("batch_idx").apply();
+        batchQ.clear();
+        batchIdx = 0;
     }
 
     // ---------- JS bridge (called on a background thread) ----------
@@ -350,6 +537,7 @@ public class MainActivity extends Activity {
         detailedBox.setEnabled(!running);
         maxEdit.setEnabled(!running);
         resultsBtn.setEnabled(!running);
+        cityBtn.setEnabled(!running);
         if (running) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
