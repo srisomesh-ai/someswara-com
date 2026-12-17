@@ -37,6 +37,11 @@ button[disabled]{opacity:.55;cursor:default}
 .brand .logo{width:34px;height:34px;border-radius:8px;background:var(--accent);display:flex;align-items:center;justify-content:center;flex:none}
 .brand b{display:block;font-size:15px}
 .brand span{font-size:12px;color:var(--muted)}
+.bizsw{display:flex;flex-direction:column;gap:4px;margin:0 0 16px;padding:8px;border:1px solid var(--line2);border-radius:10px}
+.bizsw small{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.04em;padding:0 4px}
+.bizsw button{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:9px 8px;border-radius:8px;border:none;background:transparent;font-weight:600;font-size:14px}
+.bizsw button i{width:10px;height:10px;border-radius:50%;flex:none}
+.bizsw button.on{background:var(--accent-soft)}
 .nav{display:flex;flex-direction:column;gap:4px}
 .nav button{display:block;width:100%;text-align:left;padding:11px 12px;border-radius:8px;border:none;background:transparent;font-weight:500;white-space:nowrap}
 .nav button.on{background:var(--accent-soft);color:var(--accent-dark);font-weight:600}
@@ -154,21 +159,27 @@ textarea{font:inherit;color:var(--text);width:100%;padding:12px;border-radius:8p
   <div class="side">
     <div class="brand">
       <div class="logo" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></div>
-      <div><b>Bharat GPS Tracker</b><span>AI Call Agent</span></div>
+      <div><b id="biz-name">Bharat GPS Tracker</b><span>AI Call Agent</span></div>
+    </div>
+    <div class="bizsw" role="group" aria-label="Business">
+      <small>BUSINESS</small>
+      <button type="button" data-bizpick=""><i style="background:#C8102E" aria-hidden="true"></i>Bharat GPS Tracker</button>
+      <button type="button" data-bizpick="hs"><i style="background:#0B6E4F" aria-hidden="true"></i>Hamara Service</button>
     </div>
     <nav class="nav" aria-label="Dashboard sections">
       <button type="button" data-view="overview" class="on">Overview</button>
       <button type="button" data-view="overview" data-scroll="test">Test calls</button>
       <button type="button" data-view="history">Call history</button>
-      <button type="button" data-view="soon" data-step="4" data-name="Leads">Leads</button>
+      <button type="button" data-biz="bgt" data-view="soon" data-step="4" data-name="Leads">Leads</button>
       <button type="button" data-view="training">Training</button>
-      <button type="button" data-view="products">Products and prices</button>
+      <button type="button" data-biz="hs" class="hide" data-view="know">What she knows</button>
+      <button type="button" data-biz="bgt" data-view="products">Products and prices</button>
       <button type="button" data-view="settings">Voice and language</button>
       <button type="button" data-view="phone">Phone line</button>
-      <button type="button" data-view="gps">GPS servers</button>
-      <button type="button" data-view="areas">Service areas</button>
-      <button type="button" data-view="out">Outgoing calls</button>
-      <button type="button" data-view="soon" data-step="4" data-name="Staff transfer">Staff transfer</button>
+      <button type="button" data-biz="bgt" data-view="gps">GPS servers</button>
+      <button type="button" data-biz="bgt" data-view="areas">Service areas</button>
+      <button type="button" data-biz="bgt" data-view="out">Outgoing calls</button>
+      <button type="button" data-biz="bgt" data-view="soon" data-step="4" data-name="Staff transfer">Staff transfer</button>
       <button type="button" data-view="settings">Settings</button>
     </nav>
   </div>
@@ -188,7 +199,7 @@ textarea{font:inherit;color:var(--text);width:100%;padding:12px;border-radius:8p
       <div class="row" id="test">
         <div class="card">
           <h2>Start a test call</h2>
-          <div class="field">
+          <div class="field" data-biz="bgt">
             <span class="lbl">How do you want to test?</span>
             <div class="seg" role="group" aria-label="Test mode">
               <button type="button" id="mode-talk" class="on" aria-pressed="true">Talk</button>
@@ -197,10 +208,11 @@ textarea{font:inherit;color:var(--text);width:100%;padding:12px;border-radius:8p
             <div class="hint">Type is for noisy places and for training. Talk is for checking how she sounds.</div>
           </div>
           <div class="two">
-            <div class="field"><label for="lang">Language</label>
+            <div class="field" data-biz="bgt"><label for="lang">Language</label>
               <select id="lang"><option value="te">Telugu</option><option value="hi">Hindi</option><option disabled>English (later)</option></select></div>
             <div class="field"><label for="voice">Voice</label><select id="voice"></select></div>
           </div>
+          <div class="hint hide" data-biz="hs">Language: Auto. Speak in any language and she answers in the same one: English, Telugu, Hindi, Malayalam, Tamil, Kannada, Marathi, Bengali, Gujarati, Punjabi or Odia.</div>
           <label class="check hide" id="speak-wrap"><input id="speak-on" type="checkbox" checked> Also play her replies in her voice</label>
           <button type="button" class="btn-primary" id="talk">
             <svg id="talk-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>
@@ -274,7 +286,7 @@ textarea{font:inherit;color:var(--text);width:100%;padding:12px;border-radius:8p
         <div class="right"><button type="button" class="btn" id="logout">Log out</button></div></div>
       <div class="card">
         <form id="set-form" class="form">
-          <div class="field"><label for="set-lang">Language</label>
+          <div class="field" data-biz="bgt"><label for="set-lang">Language</label>
             <select id="set-lang"><option value="te">Telugu</option><option value="hi">Hindi</option><option disabled>English (later)</option></select></div>
           <div class="field"><label for="set-voice">Voice</label><select id="set-voice"></select></div>
           <div class="field"><label for="set-key">Sarvam API key</label>
@@ -326,7 +338,7 @@ textarea{font:inherit;color:var(--text);width:100%;padding:12px;border-radius:8p
         <div class="hint14">Every answer you mark as wrong in a test call comes here. Type what she should have said and it becomes a new example.</div>
         <div id="t-corr" class="stack"></div>
       </div>
-      <div class="card stack">
+      <div class="card stack" data-biz="bgt">
         <h2>5. Train by voice</h2>
         <div class="hint14">Call her and act as a customer. When she says something wrong, tell her what to do instead. She repeats what she understood, and saves it as a rule when you say yes.</div>
         <label class="check"><input id="tv-on" type="checkbox"> <b style="font-weight:600">Let her learn from my calls</b></label>
@@ -336,6 +348,18 @@ textarea{font:inherit;color:var(--text);width:100%;padding:12px;border-radius:8p
           <span class="hint">Only these numbers can change her rules. Talk tests from this dashboard can teach her too.</span>
         </div>
         <div><button type="button" class="btn-save" id="tv-save">Save</button></div>
+      </div>
+    </div>
+
+    <!-- What she knows (Hamara Service) -->
+    <div id="view-know" class="hide" style="display:flex;flex-direction:column;gap:20px">
+      <div class="head"><div><h1>What she knows</h1><div class="sub">She explains only what is written here. She never books or takes an order.</div></div></div>
+      <div class="card stack">
+        <h2>About Hamara Service, services and usual prices</h2>
+        <div class="hint14" id="kn-state"></div>
+        <textarea id="kn-text" rows="24" maxlength="12000" aria-label="What she knows" style="font-size:14px;line-height:1.5"></textarea>
+        <div class="hint">Write in simple English, one fact per line. She says it in the caller's language. Used from the very next call.</div>
+        <div class="inline"><button type="button" class="btn-save" id="kn-save">Save</button><button type="button" class="btn" id="kn-reset">Bring back the website text</button></div>
       </div>
     </div>
 
@@ -553,9 +577,12 @@ textarea{font:inherit;color:var(--text);width:100%;padding:12px;border-radius:8p
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s);
 
+// Which business the dashboard is showing: '' is Bharat GPS Tracker, 'hs' is Hamara Service. Every request says which.
+let BIZ = '';
+try { BIZ = localStorage.getItem('ivr_biz') === 'hs' ? 'hs' : ''; } catch (e) { /* storage blocked: Bharat GPS Tracker */ }
 async function api(action, body) {
   const opt = { method: body ? 'POST' : 'GET', credentials: 'same-origin', headers: {} };
-  let url = 'api.php?action=' + action;
+  let url = 'api.php?action=' + action + (BIZ ? '&biz=' + BIZ : '');
   if (body && body.__get) { url += '&' + new URLSearchParams(body.__get); opt.method = 'GET'; }
   else if (body) { opt.headers['X-IVR'] = '1'; opt.body = body instanceof FormData ? body : new URLSearchParams(body); }
   // Never wait forever: give up after a minute and say so.
@@ -606,13 +633,14 @@ $('logout').addEventListener('click', async () => { await endCall(); await api('
 
 // ---------- views ----------
 function show(view) {
-  for (const v of ['overview', 'history', 'settings', 'training', 'products', 'phone', 'gps', 'areas', 'out', 'soon']) $('view-' + v).classList.toggle('hide', v !== view);
+  for (const v of ['overview', 'history', 'settings', 'training', 'know', 'products', 'phone', 'gps', 'areas', 'out', 'soon']) $('view-' + v).classList.toggle('hide', v !== view);
 }
 document.querySelectorAll('.nav button').forEach((b) => b.addEventListener('click', () => {
   document.querySelectorAll('.nav button').forEach((x) => x.classList.remove('on'));
   b.classList.add('on');
   show(b.dataset.view);
   if (b.dataset.view === 'training') loadTraining();
+  if (b.dataset.view === 'know') loadKnow();
   if (b.dataset.view === 'phone') loadPhone();
   if (b.dataset.view === 'products') loadProducts();
   if (b.dataset.view === 'gps') loadGps();
@@ -628,6 +656,30 @@ document.querySelectorAll('.nav button').forEach((b) => b.addEventListener('clic
 document.querySelector('[data-goto="history"]').addEventListener('click', () => document.querySelector('.nav [data-view="history"]').click());
 $('go-live').addEventListener('click', () => toast('Go live opens after the phone line is connected (step 3).'));
 $('call-me').addEventListener('click', () => toast('Calling a phone opens after the phone line is connected (step 3).'));
+
+// ---------- business switch ----------
+// Parts that belong to one business only are marked data-biz; the other business does not see them.
+document.querySelectorAll('[data-biz]').forEach((e) => e.classList.toggle('hide', e.dataset.biz !== (BIZ || 'bgt')));
+document.querySelectorAll('[data-bizpick]').forEach((b) => {
+  b.classList.toggle('on', b.dataset.bizpick === BIZ);
+  b.addEventListener('click', () => {
+    if (b.dataset.bizpick === BIZ) return;
+    if (callId || live) return toast('End the test call first.');
+    try { localStorage.setItem('ivr_biz', b.dataset.bizpick); } catch (e) { return toast('This browser blocks saving the choice.'); }
+    location.reload();
+  });
+});
+if (BIZ === 'hs') {
+  $('biz-name').textContent = 'Hamara Service'; document.title = 'AI Call Agent | Hamara Service';
+  document.documentElement.style.setProperty('--accent', '#0B6E4F'); document.documentElement.style.setProperty('--accent-dark', '#07533B'); document.documentElement.style.setProperty('--accent-soft', '#DDF1E9');
+}
+function renderKnow(d) {
+  $('kn-text').value = d.know;
+  $('kn-state').textContent = d.own ? 'This is your own text.' : 'This text was made from hamaraservice.com. Change anything and press Save.';
+}
+async function loadKnow() { try { renderKnow(await api('know_get')); } catch (err) { toast(err.message); } }
+$('kn-save').addEventListener('click', async () => { try { renderKnow(await api('know_save', { know: $('kn-text').value })); toast('Saved. She uses it from the next call.'); } catch (err) { toast(err.message); } });
+$('kn-reset').addEventListener('click', async () => { try { renderKnow(await api('know_save', { know: '' })); toast('The website text is back.'); } catch (err) { toast(err.message); } });
 
 // ---------- overview ----------
 const mmss = (s) => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
@@ -682,7 +734,7 @@ async function loadOverview() {
   fillTable($('all'), d.calls);
   fillVoices($('voice'), d.voices, d.voice);
   fillVoices($('set-voice'), d.voices, d.voice);
-  $('lang').value = d.lang; $('set-lang').value = d.lang;
+  if (d.lang !== 'auto') { $('lang').value = d.lang; $('set-lang').value = d.lang; }
   // Show the saved key masked, so it is clear it is still stored. The full key never leaves the server.
   keyMask = d.has_key ? '••••••••••••' + d.key_hint : '';
   $('set-key').value = keyMask;
@@ -1130,7 +1182,7 @@ function pairBox(capA, a, capB, b) {
 
 function renderTraining() {
   $('t-greet').value = tr.greeting;
-  $('t-greet-lang').textContent = tr.lang === 'hi' ? '(Hindi calls)' : '(Telugu calls)';
+  $('t-greet-lang').textContent = tr.lang === 'auto' ? '(every call)' : tr.lang === 'hi' ? '(Hindi calls)' : '(Telugu calls)';
 
   const rules = $('t-rules'); rules.textContent = '';
   if (!tr.rules.length) rules.appendChild(el('div', 'empty', 'No rules yet.'));

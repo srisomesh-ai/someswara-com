@@ -74,9 +74,25 @@ if ($action === 'out_tick') out(['said' => out_tick()]);
 if ($action === 'phone_config') {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') fail('Bad request.', 400);
     $s = settings();
-    if (empty($s['phone_key']) || !hash_equals((string)$s['phone_key'], (string)($_POST['key'] ?? ''))) fail('Bad key.', 403);
+    $key = (string)($_POST['key'] ?? ''); $hk = (string)(($s['hs'] ?? [])['phone_key'] ?? '');
+    set_biz($hk !== '' && hash_equals($hk, $key) ? 'hs' : '');   // each business has its own key in its Answer URL
+    if (biz() === '' && (empty($s['phone_key']) || !hash_equals((string)$s['phone_key'], $key))) fail('Bad key.', 403);
     if (sarvam_key() === '') fail('Add your Sarvam API key in Settings first.');
     $from = phone_digits($_POST['from'] ?? '');
+    if (biz() === 'hs') {   // Hamara Service: she only explains. No outgoing calls, no training by voice, no memory of earlier calls.
+        $h = hs();
+        $allowed = $h['phone_mode'] === 'all' || ($from !== '' && in_array($from, $h['phone_tests'], true));
+        $greeting = $allowed ? call_greeting() : HS_BUSY;
+        $call = ['id' => bin2hex(random_bytes(8)), 'started' => time(), 'last' => time(), 'voice' => $h['voice'], 'lang' => 'auto', 'biz' => 'hs',
+            'live' => true, 'phone' => true, 'from' => $from, 'answered' => (bool)$allowed, 'turns' => [['who' => 'agent', 'text' => $greeting]]];
+        call_save($call);
+        $all = array_filter(read_json('live.json'), fn($r) => is_array($r) && ($r['exp'] ?? 0) > time());
+        $tok = bin2hex(random_bytes(24));
+        $all[$tok] = ['exp' => time() + 7200, 'call_id' => $call['id'], 'trainer' => false, 'biz' => 'hs'];
+        write_json('live.json', $all);
+        hs_set(['phone_last' => time()]);
+        out(['allowed' => $allowed, 'token' => $tok, 'greeting' => $greeting, 'call_id' => $call['id'], 'returning' => false] + hs_payload());
+    }
     // An outgoing call she made (a renewal reminder): the customer has just picked up. "out" is the call list entry.
     $outId = (string)($_POST['out'] ?? ''); $entry = null;
     if ($outId !== '') {
@@ -128,9 +144,19 @@ if (in_array($action, ['live_config', 'live_sync', 'live_rule', 'live_vehicle', 
     $tok = (string)($_POST['token'] ?? '');
     $all = read_json('live.json');
     if (!preg_match('~^[a-f0-9]{48}$~', $tok) || !isset($all[$tok]) || ($all[$tok]['exp'] ?? 0) < time()) fail('Bad token.', 403);
+    set_biz((string)($all[$tok]['biz'] ?? ''));
     if ($action === 'live_config') {
         if (!empty($all[$tok]['call_id'])) fail('Token already used.', 403);
         if (sarvam_key() === '') fail('Add your Sarvam API key in Settings first.');
+        if (biz() === 'hs') {   // a Talk test for Hamara Service
+            $greeting = call_greeting();
+            $call = ['id' => bin2hex(random_bytes(8)), 'started' => time(), 'last' => time(), 'voice' => hs()['voice'], 'lang' => 'auto', 'biz' => 'hs',
+                'live' => true, 'turns' => [['who' => 'agent', 'text' => $greeting]]];
+            call_save($call);
+            $all[$tok]['call_id'] = $call['id']; $all[$tok]['trainer'] = false;
+            write_json('live.json', $all);
+            out(['greeting' => $greeting, 'call_id' => $call['id']] + hs_payload());
+        }
         $lang = lang(); $voice = current_voice(); $greeting = call_greeting();
         $call = ['id' => bin2hex(random_bytes(8)), 'started' => time(), 'last' => time(), 'voice' => $voice, 'lang' => $lang,
             'live' => true, 'turns' => [['who' => 'agent', 'text' => $greeting]]];
@@ -311,14 +337,14 @@ if (in_array($action, ['live_config', 'live_sync', 'live_rule', 'live_vehicle', 
         if (empty($all[$tok]['trainer'])) fail('This call cannot teach her.', 403);
         $rule = clean_line($_POST['rule'] ?? '', 300);
         if ($rule === '') fail('Empty rule.');
-        $t = read_json('training.json');
+        $t = read_json(train_file());
         $rules = array_values(array_filter((array)($t['rules'] ?? []), 'is_string'));
         if (!in_array($rule, $rules, true)) {
             if (count($rules) >= 40) fail('The rule list is full.');
             $rules[] = $rule;
             $t['rules'] = $rules;
             $t['learned'][$rule] = time();
-            write_json('training.json', $t);
+            write_json(train_file(), $t);
         }
         out(['ok' => true]);
     }
@@ -340,7 +366,7 @@ if (in_array($action, ['live_config', 'live_sync', 'live_rule', 'live_vehicle', 
     if ((int)($_POST['rec_secs'] ?? 0) > 0) $call['rec'] = (int)$_POST['rec_secs'];   // the call server kept a recording
     // A real phone call has ended: understand it, raise a task if the team has work, and email the team, once.
     // The owner's own training calls are left out. The call server gets its answer first; the rest takes a few seconds.
-    $wrap = !empty($call['ended']) && !empty($call['phone']) && empty($call['mailed']) && empty($all[$tok]['trainer']);
+    $wrap = !empty($call['ended']) && !empty($call['phone']) && empty($call['mailed']) && empty($all[$tok]['trainer']) && ($call['biz'] ?? '') === '';   // Hamara Service calls: no task, no email
     if ($wrap) $call['mailed'] = 2;   // being done
     call_save($call);
     if (!$wrap) out(['ok' => true]);
@@ -386,7 +412,7 @@ case 'logout':
     out(['ok' => true]);
 
 case 'overview':
-    $all = calls_all();
+    $all = array_values(array_filter(calls_all(), fn($c) => ($c['biz'] ?? '') === biz()));   // each business sees its own calls
     $today = date('Y-m-d');
     $count = 0; $secs = 0;
     foreach ($all as $c) {
@@ -397,9 +423,10 @@ case 'overview':
     out([
         'has_key' => sarvam_key() !== '',
         'key_hint' => sarvam_key() !== '' ? substr(sarvam_key(), -4) : '',
-        'voice' => current_voice(),
-        'voices' => voices_for(lang()),
-        'lang' => lang(),
+        'voice' => biz() === 'hs' ? hs()['voice'] : current_voice(),
+        'voices' => biz() === 'hs' ? hs_voices() : voices_for(lang()),
+        'lang' => biz() === 'hs' ? 'auto' : lang(),
+        'biz' => biz(),
         'stats' => ['calls' => $count, 'leads' => 0, 'staff' => 0, 'avg_seconds' => $count ? (int)round($secs / $count) : 0],
         'calls' => array_map('call_summary', array_slice($all, 0, 50)),
         'server_old' => (int)(read_json('server.json')['v'] ?? 0) < LIVE_VERSION,   // the VPS still runs an older call server
@@ -409,6 +436,7 @@ case 'save_settings':
     $s = settings();
     $key = trim((string)($_POST['sarvam_key'] ?? ''));
     if ($key !== '') $s['sarvam_key'] = $key;
+    if (biz() === 'hs' && in_array((string)($_POST['voice'] ?? ''), hs_voices(), true)) { $s['hs'] = ['voice' => (string)$_POST['voice']] + (array)($s['hs'] ?? []); $_POST['voice'] = ''; }
     $lang = (string)($_POST['lang'] ?? '');
     if (isset(LANGS[$lang])) $s['lang'] = $lang;
     $cur = isset(LANGS[$s['lang'] ?? '']) ? $s['lang'] : 'te';
@@ -423,11 +451,13 @@ case 'save_settings':
     out(['ok' => true]);
 
 case 'phone_get':
+    if (biz() === 'hs') { if (hs()['phone_key'] === '') hs_set(['phone_key' => bin2hex(random_bytes(16))]); out(phone_view([])); }
     $s = settings();
     if (empty($s['phone_key'])) { $s['phone_key'] = bin2hex(random_bytes(16)); write_json('settings.json', $s); }
     out(phone_view($s));
 
 case 'phone_newkey':   // the old address stops working at once
+    if (biz() === 'hs') { hs_set(['phone_key' => bin2hex(random_bytes(16))]); out(phone_view([])); }
     $s = settings();
     $s['phone_key'] = bin2hex(random_bytes(16));
     write_json('settings.json', $s);
@@ -441,6 +471,7 @@ case 'phone_save':
         $n = phone_digits($line);
         if (strlen($n) === 10 && !in_array($n, $tests, true)) $tests[] = $n;
     }
+    if (biz() === 'hs') { hs_set(['phone_mode' => $s['phone_mode'], 'phone_tests' => array_slice($tests, 0, 20)]); out(phone_view([])); }
     $s['phone_tests'] = array_slice($tests, 0, 20);
     write_json('settings.json', $s);
     out(phone_view($s));
@@ -449,7 +480,7 @@ case 'live_token':   // a one-time pass for the browser to open a call on the li
     need_key();
     $all = array_filter(read_json('live.json'), fn($r) => is_array($r) && ($r['exp'] ?? 0) > time());
     $tok = bin2hex(random_bytes(24));
-    $all[$tok] = ['exp' => time() + 7200];
+    $all[$tok] = ['exp' => time() + 7200, 'biz' => biz()];
     write_json('live.json', $all);
     out(['url' => LIVE_URL, 'token' => $tok]);
 
@@ -547,12 +578,22 @@ case 'call_flag':   // mark one of her replies as wrong; it then waits in Traini
         for ($j = $i - 1; $j >= 0; $j--) {
             if ($call['turns'][$j]['who'] === 'caller') { $q = $call['turns'][$j]['text']; break; }
         }
-        $t = read_json('training.json');
+        $t = read_json(train_file());
         $t['corrections'][] = ['id' => bin2hex(random_bytes(6)), 'q' => $q, 'said' => $call['turns'][$i]['text'], 'created' => time()];
         $t['corrections'] = array_slice($t['corrections'], -100);
-        write_json('training.json', $t);
+        write_json(train_file(), $t);
     }
     out(['ok' => true]);
+
+case 'know_get':
+    $h = hs();
+    out(['know' => $h['know'], 'own' => $h['know_own']]);
+
+case 'know_save':   // empty brings back the text made from the website
+    $k = trim(str_replace("\r", '', mb_substr((string)($_POST['know'] ?? ''), 0, 12000)));
+    hs_set(['know' => $k === trim(HS_KNOW) ? '' : $k]);
+    $h = hs();
+    out(['know' => $h['know'], 'own' => $h['know_own']]);
 
 case 'training_get':
     out(training());
@@ -568,12 +609,12 @@ case 'training_save':
         $q = clean_line($e['q'] ?? '', 300); $a = clean_line($e['a'] ?? '', 500);
         if ($q !== '' && $a !== '') $examples[] = ['q' => $q, 'a' => $a];
     }
-    $t = read_json('training.json');
-    $t[lang() === 'hi' ? 'greeting_hi' : 'greeting'] = clean_line($_POST['greeting'] ?? '', 400);
+    $t = read_json(train_file());
+    $t[biz() !== 'hs' && lang() === 'hi' ? 'greeting_hi' : 'greeting'] = clean_line($_POST['greeting'] ?? '', 400);
     $t['rules'] = array_slice($rules, 0, 40);
     $t['examples'] = array_slice($examples, 0, 60);
     $t['learned'] = array_intersect_key((array)($t['learned'] ?? []), array_flip($t['rules']));   // forget labels of removed rules
-    write_json('training.json', $t);
+    write_json(train_file(), $t);
     out(training());
 
 case 'train_save':   // who may teach her by voice
@@ -741,7 +782,7 @@ case 'product_notes':
 
 case 'correction_save':   // the right answer for a marked reply becomes a new example
 case 'correction_ignore':
-    $t = read_json('training.json');
+    $t = read_json(train_file());
     $id = (string)($_POST['id'] ?? '');
     $found = null; $rest = [];
     foreach ((array)($t['corrections'] ?? []) as $c) {
@@ -756,7 +797,7 @@ case 'correction_ignore':
         $t['examples'] = array_slice($t['examples'], -60);
     }
     $t['corrections'] = $rest;
-    write_json('training.json', $t);
+    write_json(train_file(), $t);
     out(training());
 
 case 'rec_token':   // a two-hour pass for the logged-in owner to play one call's recording

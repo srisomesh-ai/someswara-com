@@ -61,3 +61,10 @@ hear a call-back message and the call ends. Phone calls are saved in the call lo
 - When the customer picks up, Vobiz fetches the usual Answer URL with `&out=tm<job id>`; `phone_config` then gives the reminder as the opening line (the vehicle number for one vehicle, the count for two or more). The call server reads the answer (yes, later or no, wrong person) and says a fixed line, reports it with `out_result`, and ends the call. The result goes back to TaskManager (`call_result`); on a yes TaskManager sends the WhatsApp pay link again.
 - A yes is emailed to the sales address with "send the payment link". No task is created for these calls.
 
+
+## Business profiles (Hamara Service)
+
+- The dashboard serves two businesses. The switch is at the top of the side menu; the choice is kept in the browser and every request then carries `&biz=hs`. Without it everything is Bharat GPS Tracker, exactly as before.
+- Hamara Service has its own Answer URL key (`settings.json` → `hs.phone_key`), so a phone call is known by its key. Its test numbers, voice, greeting, rules and examples (`training_hs.json`) and "What she knows" text are its own. Its calls carry `biz: hs` and show only in its call history.
+- On these calls she only explains (`HS_PROMPT` in `lib.php`): no booking, no task, no email, no outgoing calls. The default knowledge (`HS_KNOW`) was written from the hamaraservice.com catalogue and can be edited on the "What she knows" page.
+- Language is automatic. The call server gets one prompt and one language code per language (`HS_LANGS`, eleven languages) and `plain: true`, which switches off the Bharat GPS fixed scripts and bookings. It follows the caller by the script of their words (`detectAny` in `server.js`, version 37).

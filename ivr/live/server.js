@@ -16,7 +16,7 @@ const { WebSocketServer, WebSocket } = require('ws');
 
 // Goes up by one whenever this file changes. The dashboard compares it with LIVE_VERSION in lib.php and tells the
 // owner when the copy running on the VPS is older than the website, so a forgotten installer run is noticed.
-const VERSION = 36;
+const VERSION = 37;
 const PORT = +(process.env.PORT || 8790);
 const IVR_API = process.env.IVR_API || 'https://someswara.com/ivr/api.php';
 const S_HTTP = process.env.SARVAM_HTTP || 'https://api.sarvam.ai';
@@ -104,6 +104,26 @@ function detectLang(text, sttCode, current) {
   const words = (text.match(/[A-Za-z]{2,}/g) || []).length;
   if (heard === 'en' || !heard) return words >= 4 ? 'en' : current;
   return heard;
+}
+
+// A call that follows the caller into any language (cfg.plain, the Hamara Service profile): which one are they speaking?
+// The writing tells most languages apart at once. Hindi and Marathi share one script, so what the speech service
+// heard decides between them. Words in English letters count as English only in a full sentence.
+const SCRIPTS = { te: /[\u0C00-\u0C7F]+/g, hi: /[\u0900-\u097F]+/g, ml: /[\u0D00-\u0D7F]+/g, ta: /[\u0B80-\u0BFF]+/g, kn: /[\u0C80-\u0CFF]+/g,
+  bn: /[\u0980-\u09FF]+/g, gu: /[\u0A80-\u0AFF]+/g, pa: /[\u0A00-\u0A7F]+/g, od: /[\u0B00-\u0B7F]+/g };
+function detectAny(text, sttCode, current, codes) {
+  const heard = Object.keys(codes).find((l) => codes[l] === sttCode) || '';
+  let best = '', n = 0;
+  for (const l of Object.keys(SCRIPTS)) {
+    if (!codes[l]) continue;
+    const c = (text.match(SCRIPTS[l]) || []).join('').length;
+    if (c > n) { n = c; best = l; }
+  }
+  if (best === 'hi' && codes.mr && (heard === 'mr' || (current === 'mr' && heard !== 'hi'))) best = 'mr';
+  if (best) return { lang: best, sure: true };
+  const words = (text.match(/[A-Za-z]{2,}/g) || []).length;
+  if (heard && heard !== 'en') return { lang: heard, sure: false };   // no script to prove it: wait for a second turn
+  return { lang: words >= 1 && codes.en ? 'en' : current, sure: words >= 4 };
 }
 
 const chatHeaders = (cfg) => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + cfg.key, 'api-subscription-key': cfg.key });
@@ -461,7 +481,14 @@ async function speechEnd(S) {
   const hearMs = Date.now() - t0;
   await S.replying;                          // let a cancelled reply finish recording what it said
   if (g !== S.gen) { S.carry = text; return; }
-  if (S.cfg.prompts) {
+  if (S.cfg.prompts && S.cfg.plain) {
+    // Any language: words written in a language's own script are proof enough, so she changes at once. Words in
+    // English letters change her only on a full sentence, or when two turns in a row say the same.
+    const d = detectAny(text, S.sttLang, S.lang, S.cfg.codes || {});
+    if (d.lang === S.lang) S.langWant = '';
+    else if (d.sure || S.langWant === d.lang) { log('call', S.cfg.call_id, 'language', S.lang, '->', d.lang); S.lang = d.lang; S.langWant = ''; }
+    else S.langWant = d.lang;
+  } else if (S.cfg.prompts) {
     // Follow the caller's language, but do not jump on one short or misheard word, because each language has
     // its own voice: change on a clear sentence (four words or more), or when two turns in a row are in it.
     const want = detectLang(text, S.sttLang, S.lang);
@@ -652,7 +679,7 @@ async function outTurn(S, text, hearMs) {
 
 // One caller turn in a scripted call. true = a fixed line was spoken; false = let the model answer this turn.
 async function scriptTurn(S, text, hearMs) {
-  if (!SCRIPT_ON || S.cfg.trainer || S.cfg.allowed === false) return false;
+  if (!SCRIPT_ON || S.cfg.trainer || S.cfg.allowed === false || S.cfg.plain) return false;   // plain: a profile with no fixed scripts
   if (S.cfg.outbound) return S.outDone ? false : outTurn(S, text, hearMs);
   const g = S.gen, stale = () => g !== S.gen || S.closed;
   const leave = () => { S.flow = null; S.flowDone = true; return false; };       // hand the rest of the call to the model
@@ -809,7 +836,7 @@ async function reply(S, hearMs, ack, afterCheck, noRepeat) {
     const trimmed = sentence.replace(SIR_ALL, (m) => (sirLeft-- > 0 ? m : '')).replace(/^[\s,]+/, '').replace(/\s+([.,!?])/g, '$1').replace(/\s{2,}/g, ' ').trim();
     if (trimmed.replace(/[\s,.!?।]/g, '').length >= 2) sentence = trimmed;
     // A booking ID may only be the one our task system gave. Any other number she puts next to "booking ID" is replaced.
-    if (BOOK_ID_SAID.test(sentence) && (BOOK_DIGIT.test(sentence) || !S.book)) sentence = S.bookSay ? 'మీ booking ID ' + S.bookSay + '.' : (S.book ? LINE.bookNoId : LINE.bookWait);
+    if (!S.cfg.plain && BOOK_ID_SAID.test(sentence) && (BOOK_DIGIT.test(sentence) || !S.book)) sentence = S.bookSay ? 'మీ booking ID ' + S.bookSay + '.' : (S.book ? LINE.bookNoId : LINE.bookWait);
     if (!queued && !keep) {
       if (ack) {                             // only when the quick "ok sir" clip was played: do not say it twice
         const whole = sentence;
@@ -938,7 +965,7 @@ async function reply(S, hearMs, ack, afterCheck, noRepeat) {
   // She is told to mark a booking with a tag, but often just says "our team will call" without it, and then no
   // booking ID exists. So when her reply sounds like the close of a booking, the call so far is read once more and,
   // if the customer has agreed to book, the booking is made here.
-  if (!book && !S.book && !afterCheck && !S.flow && !S.cfg.outbound && S.kind !== 'old' && S.bookTries < 2 && BOOK_CLOSE.test(cleanReply(raw))) {
+  if (!book && !S.book && !afterCheck && !S.flow && !S.cfg.outbound && !S.cfg.plain && S.kind !== 'old' && S.bookTries < 2 && BOOK_CLOSE.test(cleanReply(raw))) {
     S.bookTries++;
     const talk = S.turns.slice(-24).map((t) => (t.who === 'agent' ? 'Agent: ' : 'Customer: ') + t.text).join('\n');
     let out = '';

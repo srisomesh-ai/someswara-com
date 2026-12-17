@@ -267,7 +267,7 @@ function call_find(string $id): ?array {
 function caller_memory(string $from, string $skipId = ''): string {
     if ($from === '') return '';
     foreach (calls_all() as $c) {
-        if (($c['id'] ?? '') === $skipId || empty($c['phone']) || ($c['from'] ?? '') !== $from || empty($c['answered'])) continue;
+        if (($c['id'] ?? '') === $skipId || empty($c['phone']) || ($c['from'] ?? '') !== $from || empty($c['answered']) || ($c['biz'] ?? '') !== '') continue;
         if (($c['started'] ?? 0) < time() - 30 * 86400) break;
         $turns = array_values(array_filter((array)($c['turns'] ?? []), fn($t) => is_array($t) && trim((string)($t['text'] ?? '')) !== ''));
         if (!array_filter($turns, fn($t) => ($t['who'] ?? '') === 'caller')) continue;
@@ -433,6 +433,7 @@ function call_after(array $c): string {
     return $b . call_after_rest($c);
 }
 function call_after_rest(array $c): string {
+    if (($c['biz'] ?? '') === 'hs') return empty($c['phone']) ? 'Hamara Service test inside the dashboard.' : (isset($c['answered']) && !$c['answered'] ? 'Call not answered by her (not a test number).' : 'Hamara Service call. She only explains: no task and no email.');
     if (empty($c['phone'])) return 'Test inside the dashboard. Tasks and emails are made only after a real phone call.';
     if (isset($c['answered']) && !$c['answered']) return 'Call not answered by her (not a test number).';
     $m = (int)($c['mailed'] ?? 0);
@@ -454,6 +455,7 @@ function call_after_rest(array $c): string {
 function phone_digits($n): string { return substr(preg_replace('~\D~', '', (string)$n), -10); }
 
 function phone_view(array $s): array {
+    if (biz() === 'hs') { $h = hs(); $s = ['phone_key' => $h['phone_key'], 'phone_mode' => $h['phone_mode'], 'phone_tests' => $h['phone_tests'], 'phone_last' => $h['phone_last']]; }
     return [
         'url' => PHONE_URL . '?key=' . ($s['phone_key'] ?? ''),
         'vobiz_url' => VOBIZ_URL . '?key=' . ($s['phone_key'] ?? ''),
@@ -461,6 +463,141 @@ function phone_view(array $s): array {
         'tests' => implode("\n", (array)($s['phone_tests'] ?? [])),
         'last' => (int)($s['phone_last'] ?? 0),
     ];
+}
+
+// ---------- business profiles ----------
+// The dashboard serves more than one business. '' is Bharat GPS Tracker, exactly as before. 'hs' is Hamara Service:
+// its own phone number (its own Answer URL key), greeting, knowledge and call history. On Hamara Service calls she
+// only explains what the caller asks, in the caller's own language; nothing is booked, no task and no email.
+// A dashboard request says which business with &biz=hs; a phone call is known by its key, a test call by its pass.
+function biz(): string { return $GLOBALS['IVR_BIZ'] ?? ''; }
+function set_biz(string $b): void { $GLOBALS['IVR_BIZ'] = $b === 'hs' ? 'hs' : ''; }
+set_biz((string)($_GET['biz'] ?? ''));
+function train_file(): string { return biz() === 'hs' ? 'training_hs.json' : 'training.json'; }
+
+// Languages she follows on a Hamara Service call: every language Sarvam can hear and speak.
+const HS_LANGS = ['en' => ['name' => 'English', 'code' => 'en-IN'], 'te' => ['name' => 'Telugu', 'code' => 'te-IN'], 'hi' => ['name' => 'Hindi', 'code' => 'hi-IN'],
+    'ml' => ['name' => 'Malayalam', 'code' => 'ml-IN'], 'ta' => ['name' => 'Tamil', 'code' => 'ta-IN'], 'kn' => ['name' => 'Kannada', 'code' => 'kn-IN'],
+    'mr' => ['name' => 'Marathi', 'code' => 'mr-IN'], 'bn' => ['name' => 'Bengali', 'code' => 'bn-IN'], 'gu' => ['name' => 'Gujarati', 'code' => 'gu-IN'],
+    'pa' => ['name' => 'Punjabi', 'code' => 'pa-IN'], 'od' => ['name' => 'Odia', 'code' => 'od-IN']];
+const HS_RETRY = ['en' => RETRY_EN, 'te' => RETRY_TE, 'hi' => RETRY_HI, 'ml' => 'ക്ഷമിക്കണം, ഒന്നുകൂടി പറയാമോ?', 'ta' => 'மன்னிக்கவும், மறுபடியும் சொல்ல முடியுமா?',
+    'kn' => 'ಕ್ಷಮಿಸಿ, ಇನ್ನೊಮ್ಮೆ ಹೇಳ್ತೀರಾ?', 'mr' => 'माफ करा, पुन्हा एकदा सांगाल का?', 'bn' => 'দুঃখিত, আর একবার বলবেন?', 'gu' => 'માફ કરશો, ફરી એક વાર કહેશો?',
+    'pa' => 'ਮਾਫ਼ ਕਰਨਾ, ਇੱਕ ਵਾਰ ਫਿਰ ਦੱਸੋਗੇ?', 'od' => 'କ୍ଷମା କରନ୍ତୁ, ଆଉ ଥରେ କହିବେ କି?'];
+const HS_GREETING = 'Hello, welcome to Hamara Service. How may I help you?';
+const HS_BUSY = 'Thank you for calling Hamara Service. Our team will call you back soon.';
+const HS_VOICE = 'priya';
+function hs_voices(): array { return array_values(array_filter(VOICES, fn($v) => strpos($v, '_') === false)); }   // voices that speak every language
+
+const HS_KNOW = <<<'TXT'
+About Hamara Service:
+- Hamara Service (hamaraservice.com) is an Indian home-services app. Customers book ID-verified local professionals, called partners, for home services.
+- The customer sees the price first: nearby partners quote their price in the app, and the customer confirms only when they agree.
+- Payment is after the job for most services. No advance payment.
+- Every job starts and finishes with an OTP shown in the customer's app, so the customer is in control.
+- Partners are ID-verified. Doctors, nurses, lab technicians and drivers also need an approved certificate or licence.
+- Cities: it started in Visakhapatnam (Vizag), Hyderabad and Vijayawada, and is growing across India wherever local partners join. Whether a service is available at the caller's place is shown in the app.
+- How to book: download the Hamara Service app from Google Play Store, or open hamaraservice.com. Choose the service, see the partner's price, and confirm.
+- How to work as a partner: download the Hamara Service partner app from Google Play Store and register. After ID verification the partner starts getting jobs near them.
+- Refunds: handled by customer care, not inside the app. A refund must be asked for within 7 days of the service date, and it goes back to the original payment method.
+- Customer care: 83411 66708, from 9:30 in the morning to 6:30 in the evening. Email info@hamaraservice.com.
+
+Services, what each includes, and the usual price. The usual price is only a guide; the partner's price shown in the app is the final price:
+- House Maid: General housekeeping , sweeping, mopping, dusting and waste disposal. Usual price 399 to 749 rupees.
+- Deep Cleaning: Full home deep clean , kitchen, bathrooms, rooms, fans and windows. Usual price 799 to 1499 rupees.
+- Bathroom Cleaning: Scrubbing tiles, fixtures, toilet, floor and exhaust fan. Usual price 319 to 599 rupees.
+- Kitchen Cleaning: Deep clean chimney, stove, counter, tiles, sink and appliances. Usual price 559 to 1049 rupees.
+- Sofa or Carpet Cleaning: Shampoo wash, stain removal and deodorising for sofas and carpets. Usual price 479 to 899 rupees.
+- Laundry or Ironing: Wash, dry and iron , clothes collected and returned fresh. Usual price 239 to 449 rupees.
+- AC Cleaning: Filter clean, coil wash, drainage check and performance test. Usual price 599 to 799 rupees.
+- AC Repair: Gas refill, compressor check, thermostat and electrical diagnosis. Usual price 479 to 899 rupees.
+- Home Appliance Repair: Washing machine, fridge, microwave, geyser fault diagnosis and fix. Usual price 479 to 899 rupees.
+- Water Purifier Service: Filter change, membrane clean, tank sanitise and output test. Usual price 399 to 749 rupees.
+- Plumber: Tap, pipe, flush, blockage, water heater and drainage fix. Usual price 399 to 749 rupees.
+- Electrician: Switch, wiring, fan, MCB, socket and short-circuit repair. Usual price 399 to 749 rupees.
+- Carpenter: Furniture assembly, door, window, hinge, lock and shelf repair. Usual price 479 to 899 rupees.
+- Painter: Single room wall painting , primer + 2 coats, dust sheet included. Usual price 559 to 1049 rupees.
+- CCTV Installation: Camera mount, cable run, DVR setup and app remote-view config. Usual price 719 to 1349 rupees.
+- Solar Panel Cleaning: Dust and dirt removal from solar panels to restore efficiency. Usual price 559 to 1049 rupees.
+- Car Wash: Exterior wash, tyre clean, interior vacuum and dashboard wipe. Usual price 399 to 749 rupees.
+- Bike Wash: Full exterior wash, chain clean and tyre polish. Usual price 159 to 299 rupees.
+- 4 Wheeler Mechanic: Car engine check, oil change, brake, tyre and battery service. Usual price 479 to 899 rupees.
+- 2 Wheeler Mechanic: Bike/scooter engine, brake, chain, tyre and battery service. Usual price 239 to 449 rupees.
+- Pest Control: Cockroach, rodent, termite, mosquito and bedbug treatment. Usual price 199 to 1199 rupees.
+- Cook or Cooking Person: Home-cooked meals , breakfast, lunch and dinner by experienced cook. Usual price 639 to 1199 rupees.
+- Haircut (Men): Cut, trim, styling and finishing at home. Usual price 159 to 299 rupees.
+- Haircut (Women): Wash, cut, blow-dry and styling by certified stylist. Usual price 279 to 524 rupees.
+- Full Body Massage: 60-min relaxation massage by certified therapist. Usual price 799 to 1499 rupees.
+- Gym or Fitness Trainer: Personal trainer visit for customised workout session at home. Usual price 799 to 1499 rupees.
+- Doctor Visit: In-home GP consultation, prescription and basic vitals check. Usual price 559 to 1049 rupees.
+- Nurse Visit: Injection, dressing, IV drip, catheter care and vitals monitoring. Usual price 319 to 599 rupees.
+- Lab Test Collection: Blood, urine and other sample collection at your doorstep. Usual price 159 to 299 rupees.
+- Babysitter or Nanny: Trusted child supervision, play and light activity assistance. Usual price 479 to 899 rupees.
+- Elderly Care: Companionship, medication reminders, mobility and hygiene assist. Usual price 639 to 1199 rupees.
+- Gardener: Lawn mowing, plant trimming, weeding and garden maintenance. Usual price 319 to 599 rupees.
+- Driver: Personal driver for errands, appointments and outstation trips. Usual price 559 to 1049 rupees.
+- Security Guard: Trained guard for events, premises and night-duty security. Usual price 349 rupees.
+- Anchor or Emcee: Anchors and emcees for weddings, birthdays, corporate events, college fests and shop openings. Usual price 2999 to 8499 rupees.
+- Influencer Promotion: Local Instagram and YouTube influencers to promote your shop, restaurant, event or product. Usual price 999 to 2999 rupees.
+- Septic Tank Cleaning: Septic tank and soak pit emptying with a suction tanker truck, plus drain block clearing. Usual price 1999 to 6999 rupees.
+TXT;
+
+const HS_PROMPT = <<<'TXT'
+You are the phone assistant of Hamara Service, an Indian home-services app. You are a woman. You are on a live phone call with a caller. Your only job is to explain: answer what the caller asks about Hamara Service, clearly and briefly, like a friendly person at the help desk. You do not book anything.
+
+How to speak:
+- {{LANG}}
+- Reply in one or two short sentences. Never read a list. If they ask which services there are, name four or five common ones and ask which one they need.
+- Keep service names and everyday words such as app, booking, partner, OTP, price and payment in English, the way people say them.
+- Write every amount as digits followed by the word rupees, like 499 rupees. Never write the rupee sign.
+- When you give the customer care number, say it digit by digit: 8 3 4 1 1, 6 6 7 0 8.
+- Say sir or madam only now and then, not in every reply. Do not end a reply by asking whether they need anything else.
+- No emojis, no symbols, no brackets, no headings. Only words to be spoken.
+
+What you must not do:
+- Do not take a booking or an order, and never say that a booking is made or that someone will come. If they want to book, tell them to download the Hamara Service app from Play Store, or open hamaraservice dot com, choose the service, see the partner's price and confirm.
+- Do not ask for their name, address, mobile number or any other detail.
+- Do not promise a time, a particular professional, a discount or a refund.
+- A price you say is the usual price. Always add that the partner's price shown in the app is the final price.
+- Do not give medical advice. For doctor visit, nurse visit and lab test, explain only what the service is. If it sounds like an emergency, tell them to call 108 at once.
+- A complaint, a problem with a booking, a payment or a refund: say sorry in a few words and give the customer care number and its timing.
+- If you do not know the answer, say so and give the customer care number. Never make up a service, a price, a city or a rule that is not written below.
+- Talk only about Hamara Service. For anything else, say politely that you can help only with Hamara Service.
+
+What you know:
+{{KNOW}}
+TXT;
+
+function hs(): array {
+    $h = (array)(settings()['hs'] ?? []);
+    $v = (string)($h['voice'] ?? '');
+    $know = trim((string)($h['know'] ?? ''));
+    return ['phone_key' => (string)($h['phone_key'] ?? ''), 'phone_mode' => ($h['phone_mode'] ?? 'test') === 'all' ? 'all' : 'test',
+        'phone_tests' => array_values((array)($h['phone_tests'] ?? [])), 'phone_last' => (int)($h['phone_last'] ?? 0),
+        'voice' => in_array($v, hs_voices(), true) ? $v : HS_VOICE, 'know' => $know !== '' ? $know : HS_KNOW, 'know_own' => $know !== ''];
+}
+function hs_set(array $change): void { $s = settings(); $s['hs'] = $change + (array)($s['hs'] ?? []); write_json('settings.json', $s); }
+
+// Her instructions for a Hamara Service call, for one language.
+function hs_prompt(string $lang = 'en'): string {
+    $name = (HS_LANGS[$lang] ?? HS_LANGS['en'])['name'];
+    $rule = ($lang === 'en' ? 'Answer in simple Indian English now.' : "Answer in $name now, written in $name script, in the simple everyday $name people speak on the phone.")
+        . ' The caller may change language at any time; you are always told which language to answer in.';
+    $p = str_replace(['{{LANG}}', '{{KNOW}}'], [$rule, hs()['know']], HS_PROMPT);
+    $t = training();
+    if ($t['rules']) $p .= "\n\nThe owner's rules. Follow every one on every call:\n- " . implode("\n- ", $t['rules']);
+    if ($t['examples']) {
+        $p .= "\n\nHow the owner wants you to answer. Copy the style and the idea, not the exact words. An example may be written in another language; always reply in $name:";
+        foreach ($t['examples'] as $e) $p .= "\nCustomer: " . ($e['q'] ?? '') . "\nYou: " . ($e['a'] ?? '');
+    }
+    return $p;
+}
+// Everything the live call server needs for one Hamara Service call. "plain" switches off the Bharat GPS fixed scripts
+// and bookings; the list of languages makes it listen for any of them and follow the caller.
+function hs_payload(): array {
+    $prompts = []; $voices = []; $codes = []; $v = hs()['voice'];
+    foreach (HS_LANGS as $l => $info) { $prompts[$l] = hs_prompt($l); $voices[$l] = $v; $codes[$l] = $info['code']; }
+    return ['key' => sarvam_key(), 'lang' => 'en', 'lang_code' => 'en-IN', 'voice' => $v, 'prompt' => $prompts['en'], 'prompts' => $prompts, 'voices' => $voices,
+        'codes' => $codes, 'trainer' => false, 'plain' => true, 'retry' => HS_RETRY, 'retry_text' => RETRY_EN];
 }
 
 // ---------- training (greeting, owner's rules, example answers, corrections) ----------
@@ -472,6 +609,7 @@ function clean_line($s, int $max): string {
 // and through the night. The standard greeting is sometimes said without the time words, so calls do not all sound the same.
 function call_greeting(): string {
     $g = training()['greeting'];
+    if (biz() === 'hs') return $g;
     if ($g === GREETING && mt_rand(1, 3) === 1) return GREETING_PLAIN;
     $h = (int)date('G');
     $now = $h >= 5 && $h < 12 ? 'morning' : ($h >= 12 && $h < 17 ? 'afternoon' : 'evening');
@@ -479,6 +617,15 @@ function call_greeting(): string {
 }
 
 function training(): array {
+    if (biz() === 'hs') {   // Hamara Service keeps its own greeting, rules, examples and corrections
+        $t = read_json('training_hs.json');
+        $greeting = clean_line($t['greeting'] ?? '', 400);
+        return ['lang' => 'auto', 'greeting' => $greeting !== '' ? $greeting : HS_GREETING,
+            'rules' => array_values(array_filter((array)($t['rules'] ?? []), 'is_string')),
+            'examples' => array_values(array_filter((array)($t['examples'] ?? []), 'is_array')),
+            'corrections' => array_values(array_filter((array)($t['corrections'] ?? []), 'is_array')),
+            'learned' => (object)[], 'train_on' => false, 'train_nums' => ''];
+    }
     $t = read_json('training.json');
     $hi = lang() === 'hi';   // each language keeps its own greeting; rules and examples are shared
     if (empty($t['greet_v2'])) {   // one time: the owner asked for the new time-of-day greeting in place of the old one
@@ -536,6 +683,7 @@ function live_payload(string $lang, bool $trainer): array {
 // $parts: mark what is only for new customers and what is only for existing ones, so the call server (version 13
 // and later) can leave out the part a call does not need. Without it the text is exactly as before.
 function system_prompt(string $lang = 'te', bool $live = false, bool $trainer = false, bool $parts = false): string {
+    if (biz() === 'hs') return hs_prompt($lang);
     $t = training();
     $p = SYSTEM_PROMPT;
     if ($parts) {
@@ -1123,7 +1271,7 @@ function gps_result_text(array $r, string $why = '', bool $ver = false): string 
 
 // ---------- after a phone call ----------
 // TaskManager entry point that creates one unassigned task (ai-call-task.php in the TaskManager project).
-const LIVE_VERSION = 36;   // must match VERSION in live/server.js; the dashboard warns when the VPS runs an older copy
+const LIVE_VERSION = 37;   // must match VERSION in live/server.js; the dashboard warns when the VPS runs an older copy
 const REC_URL = 'https://call.someswara.com/rec';   // where the call server serves a recording, with a short-lived pass
 const TASK_URL = 'https://salmon-goldfish-110661.hostingersite.com/ai-call-task.php';
 
