@@ -16,7 +16,7 @@ const { WebSocketServer, WebSocket } = require('ws');
 
 // Goes up by one whenever this file changes. The dashboard compares it with LIVE_VERSION in lib.php and tells the
 // owner when the copy running on the VPS is older than the website, so a forgotten installer run is noticed.
-const VERSION = 37;
+const VERSION = 38;
 const PORT = +(process.env.PORT || 8790);
 const IVR_API = process.env.IVR_API || 'https://someswara.com/ivr/api.php';
 const S_HTTP = process.env.SARVAM_HTTP || 'https://api.sarvam.ai';
@@ -603,7 +603,7 @@ async function sayLine(S, text, hearMs, keep, hang) {
   S.waitMs = /number|నంబర్|నెంబర్/i.test(text) ? 1200 : 350;
   await syncCall(S, false);
   send(S, { type: 'reply_done', text, turn: S.turns.length - 1 });
-  if (hang && S.out) setTimeout(() => { try { S.ws.close(); } catch (e) { /* already closed */ } }, Math.max(0, (S.playUntil || 0) - Date.now()) + 1200);   // a phone call: end it after the goodbye
+  if (hang && S.out) setTimeout(() => { try { S.ws.close(); } catch (e) { /* already closed */ } }, Math.max(0, (S.playUntil || 0) - Date.now()) + (S.cfg.plain ? 500 : 1200));   // a phone call: end it after the goodbye
   return true;
 }
 
@@ -678,7 +678,16 @@ async function outTurn(S, text, hearMs) {
 }
 
 // One caller turn in a scripted call. true = a fixed line was spoken; false = let the model answer this turn.
+// The caller is closing the call: a short "ok, thank you" or "bye" in any of the languages, with no question in it.
+const BYE_WORDS = /thank|thanks|\bbye\b|థాంక్|థ్యాంక్|ధన్యవాద|धन्यवाद|शुक्रिया|थैंक|थँक|നന്ദി|താങ്ക്|நன்றி|தேங்க்|ಧನ್ಯವಾದ|ಥ್ಯಾಂಕ್|ধন্যবাদ|থ্যাঙ্ক|આભાર|થેન્ક|ਧੰਨਵਾਦ|ਥੈਂਕ|ଧନ୍ୟବାଦ|ଥ୍ୟାଙ୍କ/i;
+function closing(S, text) {
+  if (!S.turns.some((t) => t.who === 'caller' && t.text !== text)) return false;      // not as the very first thing they say
+  return BYE_WORDS.test(text) && !/[?？]/.test(text) && text.trim().split(/\s+/).length <= 6;
+}
+
 async function scriptTurn(S, text, hearMs) {
+  // A profile with a goodbye line (Hamara Service): say it once and end the call at once.
+  if (S.cfg.plain && S.cfg.bye && S.cfg.allowed !== false && closing(S, text)) { log('call', S.cfg.call_id, 'caller closed the call'); return sayLine(S, S.cfg.bye, hearMs, true, true); }
   if (!SCRIPT_ON || S.cfg.trainer || S.cfg.allowed === false || S.cfg.plain) return false;   // plain: a profile with no fixed scripts
   if (S.cfg.outbound) return S.outDone ? false : outTurn(S, text, hearMs);
   const g = S.gen, stale = () => g !== S.gen || S.closed;

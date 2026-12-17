@@ -485,6 +485,7 @@ const HS_RETRY = ['en' => RETRY_EN, 'te' => RETRY_TE, 'hi' => RETRY_HI, 'ml' => 
     'pa' => 'ਮਾਫ਼ ਕਰਨਾ, ਇੱਕ ਵਾਰ ਫਿਰ ਦੱਸੋਗੇ?', 'od' => 'କ୍ଷମା କରନ୍ତୁ, ଆଉ ଥରେ କହିବେ କି?'];
 const HS_GREETING = 'Hello, welcome to Hamara Service. How may I help you?';
 const HS_BUSY = 'Thank you for calling Hamara Service. Our team will call you back soon.';
+const HS_BYE = 'Thank you for calling Hamara Service.';   // said when the caller says thank you or bye; the call then ends
 const HS_VOICE = 'priya';
 function hs_voices(): array { return array_values(array_filter(VOICES, fn($v) => strpos($v, '_') === false)); }   // voices that speak every language
 
@@ -553,6 +554,7 @@ How to speak:
 - Write every amount as digits followed by the word rupees, like 499 rupees. Never write the rupee sign.
 - Never give a phone number and never tell the caller to call customer care or to call again: this call is the customer care line.
 - Say sir or madam only now and then, not in every reply. Do not end a reply by asking whether they need anything else.
+- Do not say goodbye lines yourself. When the caller says thank you or bye, the call is closed for you.
 - No emojis, no symbols, no brackets, no headings. Only words to be spoken.
 
 What you must not do:
@@ -600,7 +602,7 @@ function hs_payload(): array {
     $prompts = []; $voices = []; $codes = []; $v = hs()['voice'];
     foreach (HS_LANGS as $l => $info) { $prompts[$l] = hs_prompt($l); $voices[$l] = $v; $codes[$l] = $info['code']; }
     return ['key' => sarvam_key(), 'lang' => 'en', 'lang_code' => 'en-IN', 'voice' => $v, 'prompt' => $prompts['en'], 'prompts' => $prompts, 'voices' => $voices,
-        'codes' => $codes, 'trainer' => false, 'plain' => true, 'retry' => HS_RETRY, 'retry_text' => RETRY_EN];
+        'codes' => $codes, 'trainer' => false, 'plain' => true, 'bye' => HS_BYE, 'retry' => HS_RETRY, 'retry_text' => RETRY_EN];
 }
 
 // ---------- training (greeting, owner's rules, example answers, corrections) ----------
@@ -1274,7 +1276,7 @@ function gps_result_text(array $r, string $why = '', bool $ver = false): string 
 
 // ---------- after a phone call ----------
 // TaskManager entry point that creates one unassigned task (ai-call-task.php in the TaskManager project).
-const LIVE_VERSION = 37;   // must match VERSION in live/server.js; the dashboard warns when the VPS runs an older copy
+const LIVE_VERSION = 38;   // must match VERSION in live/server.js; the dashboard warns when the VPS runs an older copy
 const REC_URL = 'https://call.someswara.com/rec';   // where the call server serves a recording, with a short-lived pass
 const TASK_URL = 'https://salmon-goldfish-110661.hostingersite.com/ai-call-task.php';
 
