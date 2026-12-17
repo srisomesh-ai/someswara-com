@@ -16,7 +16,7 @@ const { WebSocketServer, WebSocket } = require('ws');
 
 // Goes up by one whenever this file changes. The dashboard compares it with LIVE_VERSION in lib.php and tells the
 // owner when the copy running on the VPS is older than the website, so a forgotten installer run is noticed.
-const VERSION = 40;
+const VERSION = 41;
 const PORT = +(process.env.PORT || 8790);
 const IVR_API = process.env.IVR_API || 'https://someswara.com/ivr/api.php';
 const S_HTTP = process.env.SARVAM_HTTP || 'https://api.sarvam.ai';
@@ -131,13 +131,24 @@ function detectAny(text, sttCode, current, codes) {
     const c = (text.match(SCRIPTS[l]) || []).join('').length;
     if (c > n) { n = c; best = l; }
   }
-  if (best === 'hi' && codes.mr && (heard === 'mr' || (current === 'mr' && heard !== 'hi'))) best = 'mr';
-  // From the English greeting she follows the caller at once. Once she is in a language, a few stray words in another
-  // script (noise, or a word heard wrongly) do not move her: that needs four words, or two turns in a row.
-  if (best) return { lang: best, sure: current === 'en' || (text.match(SCRIPTS[best === 'mr' ? 'hi' : best]) || []).length >= 4 };
+  if (best) {
+    const words = (text.match(SCRIPTS[best]) || []).length;
+    if (best === 'hi' && codes.mr && (heard === 'mr' || (current === 'mr' && heard !== 'hi'))) best = 'mr';
+    return { lang: best, words };
+  }
   const words = (text.match(/[A-Za-z]{2,}/g) || []).length;
-  if (heard && heard !== 'en') return { lang: heard, sure: false };   // no script to prove it: wait for a second turn
-  return { lang: words >= 1 && codes.en ? 'en' : current, sure: words >= 4 };
+  return { lang: words && codes.en ? 'en' : current, words };
+}
+// Should she change language now? The caller's language is settled by their first clear sentence. After that she
+// stays in it: a short "ok" is often heard in the wrong language, and every change of language also changes her
+// voice. Only a full sentence in another language (five words), or two turns in a row of three words, moves her.
+function followLang(S, text) {
+  const d = detectAny(text, S.sttLang, S.lang, S.cfg.codes || {});
+  if (d.lang === S.lang) { S.langWant = ''; if (d.words >= 4) S.langSet = true; return; }
+  const need = S.langSet ? 5 : 2, again = S.langSet ? 3 : 1;
+  if (d.words >= need || (S.langWant === d.lang && d.words >= again)) {
+    log('call', S.cfg.call_id, 'language', S.lang, '->', d.lang); S.lang = d.lang; S.langWant = ''; S.langSet = true;
+  } else S.langWant = d.words >= again ? d.lang : '';
 }
 
 const chatHeaders = (cfg) => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + cfg.key, 'api-subscription-key': cfg.key });
@@ -496,12 +507,7 @@ async function speechEnd(S) {
   await S.replying;                          // let a cancelled reply finish recording what it said
   if (g !== S.gen) { S.carry = text; return; }
   if (S.cfg.prompts && S.cfg.plain) {
-    // Any language: words written in a language's own script are proof enough, so she changes at once. Words in
-    // English letters change her only on a full sentence, or when two turns in a row say the same.
-    const d = detectAny(text, S.sttLang, S.lang, S.cfg.codes || {});
-    if (d.lang === S.lang) S.langWant = '';
-    else if (d.sure || S.langWant === d.lang) { log('call', S.cfg.call_id, 'language', S.lang, '->', d.lang); S.lang = d.lang; S.langWant = ''; }
-    else S.langWant = d.lang;
+    followLang(S, text);
   } else if (S.cfg.prompts) {
     // Follow the caller's language, but do not jump on one short or misheard word, because each language has
     // its own voice: change on a clear sentence (four words or more), or when two turns in a row are in it.
