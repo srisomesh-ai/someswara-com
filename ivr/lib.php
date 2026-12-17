@@ -487,6 +487,9 @@ const HS_GREETING = 'Hello, welcome to Hamara Service. How may I help you?';
 const HS_BUSY = 'Thank you for calling Hamara Service. Our team will call you back soon.';
 const HS_BYE = 'Thank you for calling Hamara Service.';   // said when the caller says thank you or bye; the call then ends
 const HS_VOICE = 'priya';
+// Sarvam's fast speech model (v4 Flash) has its own voices, one set per language. Where a woman's customer-care voice is
+// known for a language she uses it, so the reply starts sooner; the other languages keep the chosen voice above.
+const HS_FAST = ['en' => 'simran_en_customer', 'hi' => 'aparna_hi_customer', 'te' => 'pooja_te_conversation', 'kn' => 'chaitra_kn_conversation', 'gu' => 'pooja_gu_customer'];
 function hs_voices(): array { return array_values(array_filter(VOICES, fn($v) => strpos($v, '_') === false)); }   // voices that speak every language
 
 const HS_KNOW = <<<'TXT'
@@ -612,8 +615,8 @@ function hs_prompt(string $lang = 'en'): string {
 // and bookings; the list of languages makes it listen for any of them and follow the caller.
 function hs_payload(): array {
     $prompts = []; $voices = []; $codes = []; $v = hs()['voice'];
-    foreach (HS_LANGS as $l => $info) { $prompts[$l] = hs_prompt($l); $voices[$l] = $v; $codes[$l] = $info['code']; }
-    return ['key' => sarvam_key(), 'lang' => 'en', 'lang_code' => 'en-IN', 'voice' => $v, 'prompt' => $prompts['en'], 'prompts' => $prompts, 'voices' => $voices,
+    foreach (HS_LANGS as $l => $info) { $prompts[$l] = hs_prompt($l); $voices[$l] = HS_FAST[$l] ?? $v; $codes[$l] = $info['code']; }
+    return ['key' => sarvam_key(), 'lang' => 'en', 'lang_code' => 'en-IN', 'voice' => $voices['en'], 'voice_safe' => $v, 'prompt' => $prompts['en'], 'prompts' => $prompts, 'voices' => $voices,
         'codes' => $codes, 'trainer' => false, 'plain' => true, 'bye' => HS_BYE, 'retry' => HS_RETRY, 'retry_text' => RETRY_EN];
 }
 
@@ -1288,7 +1291,7 @@ function gps_result_text(array $r, string $why = '', bool $ver = false): string 
 
 // ---------- after a phone call ----------
 // TaskManager entry point that creates one unassigned task (ai-call-task.php in the TaskManager project).
-const LIVE_VERSION = 39;   // must match VERSION in live/server.js; the dashboard warns when the VPS runs an older copy
+const LIVE_VERSION = 40;   // must match VERSION in live/server.js; the dashboard warns when the VPS runs an older copy
 const REC_URL = 'https://call.someswara.com/rec';   // where the call server serves a recording, with a short-lived pass
 const TASK_URL = 'https://salmon-goldfish-110661.hostingersite.com/ai-call-task.php';
 

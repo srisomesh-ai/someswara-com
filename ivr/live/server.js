@@ -16,7 +16,7 @@ const { WebSocketServer, WebSocket } = require('ws');
 
 // Goes up by one whenever this file changes. The dashboard compares it with LIVE_VERSION in lib.php and tells the
 // owner when the copy running on the VPS is older than the website, so a forgotten installer run is noticed.
-const VERSION = 39;
+const VERSION = 40;
 const PORT = +(process.env.PORT || 8790);
 const IVR_API = process.env.IVR_API || 'https://someswara.com/ivr/api.php';
 const S_HTTP = process.env.SARVAM_HTTP || 'https://api.sarvam.ai';
@@ -50,9 +50,11 @@ function speechText(t) {
   return t;
 }
 
+const badVoices = new Set();   // fast voices Sarvam refused, by voice and language
 async function tts(cfg, text, signal, lang) {
-  const voice = (cfg.voices && cfg.voices[lang]) || cfg.voice;      // each language has its own voice
+  let voice = (cfg.voices && cfg.voices[lang]) || cfg.voice;      // each language has its own voice
   const code = (cfg.codes && cfg.codes[lang]) || cfg.lang_code;
+  if (cfg.voice_safe && badVoices.has(voice + '|' + code)) voice = cfg.voice_safe;
   const body = {
     text: speechText(text).slice(0, 2400), language_code: code,
     model: voice.includes('_') ? 'bulbul:v4-flash' : 'bulbul:v3',
@@ -68,6 +70,16 @@ async function tts(cfg, text, signal, lang) {
     delete body.output_audio_codec;
     const r2 = await post();
     if (r2.ok) r = r2;
+  }
+  // A fast voice that Sarvam refuses (a wrong name, or not for this language) is not tried again on this server:
+  // the call carries on in the safe voice instead of going silent.
+  if (!r.ok && (r.status === 400 || r.status === 422) && cfg.voice_safe && voice !== cfg.voice_safe) {
+    log('voice', voice, 'refused for', code, '(' + r.status + '), using', cfg.voice_safe);
+    badVoices.add(voice + '|' + code);
+    body.speaker = cfg.voice_safe; body.model = 'bulbul:v3';
+    if (!cfg.pcm_rate) body.output_audio_codec = 'mp3';
+    r = await post();
+    if (r.status === 400 || r.status === 422) { delete body.output_audio_codec; const r3 = await post(); if (r3.ok) r = r3; }
   }
   if (!r.ok) throw new Error('Speaking failed (' + r.status + ')');
   const audio = ((await r.json()).audios || [])[0];

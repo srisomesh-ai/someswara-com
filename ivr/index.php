@@ -212,7 +212,7 @@ textarea{font:inherit;color:var(--text);width:100%;padding:12px;border-radius:8p
               <select id="lang"><option value="te">Telugu</option><option value="hi">Hindi</option><option disabled>English (later)</option></select></div>
             <div class="field"><label for="voice">Voice</label><select id="voice"></select></div>
           </div>
-          <div class="hint hide" data-biz="hs">Language: Auto. Speak in any language and she answers in the same one: English, Telugu, Hindi, Malayalam, Tamil, Kannada, Marathi, Bengali, Gujarati, Punjabi or Odia.</div>
+          <div class="hint hide" data-biz="hs">Language: Auto. Speak in any language and she answers in the same one: English, Telugu, Hindi, Malayalam, Tamil, Kannada, Marathi, Bengali, Gujarati, Punjabi or Odia. English, Telugu, Hindi, Kannada and Gujarati use a faster built-in voice; the voice above is for the other languages.</div>
           <label class="check hide" id="speak-wrap"><input id="speak-on" type="checkbox" checked> Also play her replies in her voice</label>
           <button type="button" class="btn-primary" id="talk">
             <svg id="talk-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>
