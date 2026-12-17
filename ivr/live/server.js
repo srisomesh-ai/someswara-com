@@ -16,7 +16,7 @@ const { WebSocketServer, WebSocket } = require('ws');
 
 // Goes up by one whenever this file changes. The dashboard compares it with LIVE_VERSION in lib.php and tells the
 // owner when the copy running on the VPS is older than the website, so a forgotten installer run is noticed.
-const VERSION = 41;
+const VERSION = 42;
 const PORT = +(process.env.PORT || 8790);
 const IVR_API = process.env.IVR_API || 'https://someswara.com/ivr/api.php';
 const S_HTTP = process.env.SARVAM_HTTP || 'https://api.sarvam.ai';
@@ -428,6 +428,7 @@ function promptFor(S, lang) {
 // only after the conversation has gone on for a while.
 const ASK_MORE = /(ఇంకేమైనా|ఇంకేమన్నా|ఇంకేదైనా|ఇంకా\s*ఏమైనా|ఇంకా\s*ఏదైనా|మరేమైనా|మరేదైనా|వేరే\s*ఏమైనా|anything else|any other (help|doubt|question))[^.?!।]*[?？]\s*$/i;
 function trimAskMore(S, text) {
+  if (S.cfg.plain) return text;   // this profile is told when to ask it, once, to close the call
   const parts = text.split(/(?<=[.?!।])\s+/);
   const out = [];
   for (const part of parts) {
@@ -941,6 +942,11 @@ async function reply(S, hearMs, ack, afterCheck, noRepeat) {
     S.waitMs = /number|నంబర్|నెంబర్|नंबर/i.test(text) ? 1200 : 350;
     await syncCall(S, false);
     send(S, { type: 'reply_done', text, turn: S.turns.length - 1 });
+    // She closed the call herself with the goodbye line (the caller had nothing more to ask): end it.
+    if (S.cfg.plain && S.cfg.bye && S.out && g === S.gen && text.toLowerCase().includes(S.cfg.bye.toLowerCase().replace(/[.!]+$/, ''))) {
+      log('call', S.cfg.call_id, 'she closed the call');
+      setTimeout(() => { try { S.ws.close(); } catch (e) { /* already closed */ } }, Math.max(0, (S.playUntil || 0) - Date.now()) + 500);
+    }
   } else if (g === S.gen && !onlyAck) {
     send(S, { type: 'error', message: problem ? problem.message : 'Thinking failed: the model sent an empty reply.' });
   }
