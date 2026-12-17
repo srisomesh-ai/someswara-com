@@ -16,7 +16,7 @@ const { WebSocketServer, WebSocket } = require('ws');
 
 // Goes up by one whenever this file changes. The dashboard compares it with LIVE_VERSION in lib.php and tells the
 // owner when the copy running on the VPS is older than the website, so a forgotten installer run is noticed.
-const VERSION = 42;
+const VERSION = 43;
 const PORT = +(process.env.PORT || 8790);
 const IVR_API = process.env.IVR_API || 'https://someswara.com/ivr/api.php';
 const S_HTTP = process.env.SARVAM_HTTP || 'https://api.sarvam.ai';
@@ -699,16 +699,26 @@ async function outTurn(S, text, hearMs) {
 }
 
 // One caller turn in a scripted call. true = a fixed line was spoken; false = let the model answer this turn.
+// End a phone call for certain, even if the goodbye could not be spoken or the caller talks over it.
+function hangSoon(S, ms) {
+  if (!S.out || S.hangTimer) return;
+  S.hangTimer = setTimeout(() => { try { S.ws.close(); } catch (e) { /* already closed */ } }, ms);
+}
+
 // The caller is closing the call: a short "ok, thank you" or "bye" in any of the languages, with no question in it.
 const BYE_WORDS = /thank|thanks|\bbye\b|థాంక్|థ్యాంక్|ధన్యవాద|धन्यवाद|शुक्रिया|थैंक|थँक|നന്ദി|താങ്ക്|நன்றி|தேங்க்|ಧನ್ಯವಾದ|ಥ್ಯಾಂಕ್|ধন্যবাদ|থ্যাঙ্ক|આભાર|થેન્ક|ਧੰਨਵਾਦ|ਥੈਂਕ|ଧନ୍ୟବାଦ|ଥ୍ୟାଙ୍କ/i;
+// The caller tells her to end the call ("call cut cheyyi", "phone rakho", "cut the call"): that always ends it.
+const CUT_WORDS = /\b(call|phone)\s*(ని|ను|को|ko)?\s*(cut|కట్|कट|काट)|\bcut\s+(the\s+)?(call|phone)|hang\s*up|కట్\s*(చెయ్|చేయ|చేసె|చేసే)|(call|phone|కాల్|ఫోన్)[^.?!]{0,12}(కట్ట|పెట్టేయ)|ఫోన్\s*పెట్ట|फोन\s*(रख|काट)|कॉल\s*(काट|कट)|काट\s*(दो|दे)|കട്ട്\s*ചെയ്|கட்\s*பண்ண|ಕಟ್\s*ಮಾಡ/i;
 function closing(S, text) {
+  if (CUT_WORDS.test(text)) return true;
   if (!S.turns.some((t) => t.who === 'caller' && t.text !== text)) return false;      // not as the very first thing they say
   return BYE_WORDS.test(text) && !/[?？]/.test(text) && text.trim().split(/\s+/).length <= 6;
 }
 
 async function scriptTurn(S, text, hearMs) {
+  if (S.cfg.plain && S.byeSaid) return true;   // the goodbye is said and the call is ending: nothing more to answer
   // A profile with a goodbye line (Hamara Service): say it once and end the call at once.
-  if (S.cfg.plain && S.cfg.bye && S.cfg.allowed !== false && closing(S, text)) { log('call', S.cfg.call_id, 'caller closed the call'); return sayLine(S, S.cfg.bye, hearMs, true, true); }
+  if (S.cfg.plain && S.cfg.bye && S.cfg.allowed !== false && closing(S, text)) { log('call', S.cfg.call_id, 'caller closed the call'); S.byeSaid = true; hangSoon(S, 6000); return sayLine(S, S.cfg.bye, hearMs, true, true); }
   if (!SCRIPT_ON || S.cfg.trainer || S.cfg.allowed === false || S.cfg.plain) return false;   // plain: a profile with no fixed scripts
   if (S.cfg.outbound) return S.outDone ? false : outTurn(S, text, hearMs);
   const g = S.gen, stale = () => g !== S.gen || S.closed;
@@ -943,8 +953,8 @@ async function reply(S, hearMs, ack, afterCheck, noRepeat) {
     await syncCall(S, false);
     send(S, { type: 'reply_done', text, turn: S.turns.length - 1 });
     // She closed the call herself with the goodbye line (the caller had nothing more to ask): end it.
-    if (S.cfg.plain && S.cfg.bye && S.out && g === S.gen && text.toLowerCase().includes(S.cfg.bye.toLowerCase().replace(/[.!]+$/, ''))) {
-      log('call', S.cfg.call_id, 'she closed the call');
+    if (S.cfg.plain && S.cfg.bye && S.out && text.toLowerCase().includes(S.cfg.bye.toLowerCase().replace(/[.!]+$/, ''))) {
+      log('call', S.cfg.call_id, 'she closed the call'); S.byeSaid = true; hangSoon(S, 6000);
       setTimeout(() => { try { S.ws.close(); } catch (e) { /* already closed */ } }, Math.max(0, (S.playUntil || 0) - Date.now()) + 500);
     }
   } else if (g === S.gen && !onlyAck) {
