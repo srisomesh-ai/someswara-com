@@ -16,7 +16,7 @@ const { WebSocketServer, WebSocket } = require('ws');
 
 // Goes up by one whenever this file changes. The dashboard compares it with LIVE_VERSION in lib.php and tells the
 // owner when the copy running on the VPS is older than the website, so a forgotten installer run is noticed.
-const VERSION = 38;
+const VERSION = 39;
 const PORT = +(process.env.PORT || 8790);
 const IVR_API = process.env.IVR_API || 'https://someswara.com/ivr/api.php';
 const S_HTTP = process.env.SARVAM_HTTP || 'https://api.sarvam.ai';
@@ -120,7 +120,9 @@ function detectAny(text, sttCode, current, codes) {
     if (c > n) { n = c; best = l; }
   }
   if (best === 'hi' && codes.mr && (heard === 'mr' || (current === 'mr' && heard !== 'hi'))) best = 'mr';
-  if (best) return { lang: best, sure: true };
+  // From the English greeting she follows the caller at once. Once she is in a language, a few stray words in another
+  // script (noise, or a word heard wrongly) do not move her: that needs four words, or two turns in a row.
+  if (best) return { lang: best, sure: current === 'en' || (text.match(SCRIPTS[best === 'mr' ? 'hi' : best]) || []).length >= 4 };
   const words = (text.match(/[A-Za-z]{2,}/g) || []).length;
   if (heard && heard !== 'en') return { lang: heard, sure: false };   // no script to prove it: wait for a second turn
   return { lang: words >= 1 && codes.en ? 'en' : current, sure: words >= 4 };
