@@ -355,7 +355,7 @@ textarea{font:inherit;color:var(--text);width:100%;padding:12px;border-radius:8p
     <div id="view-know" class="hide" style="display:flex;flex-direction:column;gap:20px">
       <div class="head"><div><h1>What she knows</h1><div class="sub">She explains only what is written here. She never books or takes an order.</div></div></div>
       <div class="card stack">
-        <h2>About Hamara Service, services and usual prices</h2>
+        <h2>About Hamara Service and its services</h2>
         <div class="hint14" id="kn-state"></div>
         <textarea id="kn-text" rows="24" maxlength="12000" aria-label="What she knows" style="font-size:14px;line-height:1.5"></textarea>
         <div class="hint">Write in simple English, one fact per line. She says it in the caller's language. Used from the very next call.</div>
