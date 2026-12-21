@@ -16,7 +16,7 @@ function fail(string $msg, int $code = 400): void { out(['error' => $msg], $code
 
 // Anything that changes data must be a POST sent by this page (custom header blocks cross-site forms).
 $writes = ['setup', 'login', 'logout', 'save_settings', 'call_start', 'call_turn', 'call_text', 'call_end', 'call_flag',
-    'training_save', 'correction_save', 'correction_ignore', 'live_token', 'phone_save', 'phone_newkey', 'train_save', 'product_save', 'product_remove', 'product_notes', 'gps_save', 'rec_token', 'areas_key', 'out_auth', 'out_test', 'mask_save', 'mask_add', 'mask_remove', 'mask_care', 'mask_ext', 'areas_save', 'area_tech_add', 'area_tech_remove'];
+    'training_save', 'correction_save', 'correction_ignore', 'live_token', 'phone_save', 'phone_newkey', 'train_save', 'product_save', 'product_remove', 'product_notes', 'gps_save', 'rec_token', 'areas_key', 'out_auth', 'out_test', 'mask_save', 'mask_add', 'mask_remove', 'mask_care', 'mask_ext', 'mask_music_save', 'areas_save', 'area_tech_add', 'area_tech_remove'];
 if (in_array($action, $writes, true)) {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || ($_SERVER['HTTP_X_IVR'] ?? '') !== '1') fail('Bad request.', 400);
 }
@@ -91,12 +91,21 @@ if ($action === 'mask_find') {
     $d['log'] = array_slice($d['log'], -200);
     write_json('mask.json', $d);
     $pay = ['to' => '+91' . ($care ? $d['care'] : $m['to']), 'caller_id' => OUT_FROM, 'any' => true, 'id' => $id, 'who' => $m['who'], 'done' => mask_url('mask_done', $id), 'rec' => mask_url('mask_rec', $id)];
-    // Off: on a live call Vobiz refused the call (busy tone) when the welcome note was played before the Dial.
-    if (MASK_HELLO_ON && $care && ($hf = mask_hello_file())) $pay['hello'] = mask_url('mask_hello', $id, '&f=welcome.' . $hf['ext']);   // welcome note, played before Customer Care rings
+    if ($care && !empty($d['music']) && mask_hello_file()) $pay['music'] = mask_url('mask_music', $id);   // welcome note for the caller while Customer Care rings
     if ($care) $pay += ['care' => true, 'keys' => implode(',', array_merge(['0'], array_map('strval', array_keys($d['exts'])))), 'cb' => mask_url('mask_key', $id)];
     out($pay);
 }
-// The welcome note a customer hears before Customer Care rings. Only a sound file; nothing private in it.
+// Vobiz asks what the caller should hear while Customer Care's phone rings: the welcome note, three times.
+if ($action === 'mask_music') {
+    $s = settings();
+    if (empty($s['phone_key']) || !hash_equals((string)$s['phone_key'], (string)($_GET['key'] ?? ''))) fail('Bad key.', 403);
+    $hf = mask_hello_file();
+    $u = $hf ? htmlspecialchars(mask_url('mask_hello', 'x', '&f=welcome.' . $hf['ext']), ENT_QUOTES | ENT_XML1) : '';
+    header('Content-Type: application/xml');
+    echo '<?xml version="1.0" encoding="UTF-8"?><Response>' . ($u !== '' ? str_repeat('<Play>' . $u . '</Play>', 3) : '') . '</Response>';
+    exit;
+}
+// The welcome note a customer hears while Customer Care rings. Only a sound file; nothing private in it.
 if ($action === 'mask_hello') {
     $f = mask_hello_file();
     if (!$f) fail('Not here.', 404);
@@ -770,7 +779,6 @@ case 'out_get':
     out(out_view());
 
 case 'mask_get':
-    if (MASK_HELLO_ON && mask_data()['care'] !== '') mask_hello_file(true);   // a care number saved before the welcome note existed: make it now
     out(mask_view());
 
 case 'mask_audio': {   // play one masked call's recording (logged-in owner only)
@@ -805,7 +813,13 @@ case 'mask_care': {   // Customer Care mobile: customers who call back reach it 
     if ($c !== '' && !preg_match('~^[6-9]\d{9}$~', $n)) fail('Enter the Customer Care mobile, 10 digits.');
     $d = mask_data(); $d['care'] = $c === '' ? '' : $n;
     write_json('mask.json', $d);
-    if ($c !== '' && MASK_HELLO_ON) mask_hello_file(true);   // make the welcome note now, so the first caller does not wait for it
+    out(mask_view());
+}
+case 'mask_music_save': {   // welcome note for the caller while Customer Care rings: on or off
+    $on = !empty($_POST['on']);
+    if ($on && !mask_hello_file(true)) fail('The welcome note could not be made just now. Check the Sarvam key and try again.');
+    $d = mask_data(); $d['music'] = $on;
+    write_json('mask.json', $d);
     out(mask_view());
 }
 case 'mask_ext': {   // a technician's forwarding number (1 to 9). An empty mobile removes it.

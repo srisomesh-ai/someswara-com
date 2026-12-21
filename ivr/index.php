@@ -412,12 +412,15 @@ textarea{font:inherit;color:var(--text);width:100%;padding:12px;border-radius:8p
       </div>
       <form class="card stack" id="mk-care-form" style="gap:14px">
         <h2>2. Customer Care</h2>
-        <div class="hint14">When a customer calls back, this mobile rings first, showing your number <b>79658 60846</b>. To pass the call on, Customer Care presses a key while talking: <b>0</b> sends it to that customer's own technician, <b>1 to 9</b> sends it to the technician with that number below. The customer hears ringing. If Customer Care does not pick up in 25 seconds, the AI agent answers.</div>
+        <div class="hint14">When a customer calls back, this mobile rings first, showing your number <b>79658 60846</b>. To pass the call on, Customer Care presses a key while talking: <b>0</b> sends it to that customer's own technician, <b>1 to 9</b> sends it to the technician with that number below. If Customer Care does not pick up in 25 seconds, the AI agent answers.</div>
         <div class="row">
           <div class="field" style="flex:1 1 220px"><label for="mk-care">Customer Care mobile</label><input id="mk-care" type="tel" inputmode="numeric" maxlength="14" placeholder="10 digits" autocomplete="off"></div>
         </div>
         <div class="hint">Leave it empty and save to send customers straight to their technician, as before.</div>
         <div><button type="submit" class="btn-save">Save</button></div>
+        <div class="thead" style="flex-wrap:wrap;margin-top:6px"><b>Welcome note while it rings</b><span class="pill" id="mk-music-state">Off</span></div>
+        <div class="hint14">Off: the customer hears silence until Customer Care picks up. On: the customer hears, in her voice, "Bharat GPS Tracker కి call చేసినందుకు ధన్యవాదాలు. దయచేసి line లో ఉండండి, మిమ్మల్ని customer care కి connect చేస్తున్నాము." If calls stop connecting after you turn it on, turn it off again here; no update is needed.</div>
+        <div class="inline"><button type="button" class="btn" id="mk-music-on">Turn on</button><button type="button" class="btn" id="mk-music-off">Turn off</button></div>
       </form>
       <form class="card stack" id="mk-ext-form" style="gap:14px">
         <h2>3. Technician numbers</h2>
@@ -1326,6 +1329,7 @@ function renderMask(d) {
   $('mk-from').textContent = d.from.replace(/^\+91(\d{5})(\d{5})$/, '+91 $1 $2');
   $('mk-state').textContent = d.on ? 'On' : 'Off'; $('mk-state').className = 'pill' + (d.on ? ' good' : '');
   if (document.activeElement !== $('mk-care')) $('mk-care').value = d.care ? mkNum(d.care) : '';
+  $('mk-music-state').textContent = d.music ? 'On' : 'Off'; $('mk-music-state').className = 'pill' + (d.music ? ' good' : '');
   const ex = $('mk-exts'); ex.textContent = '';
   for (const e of d.exts) {
     const row = document.createElement('div'); row.className = 'thead'; row.style.cssText = 'flex-wrap:wrap;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)';
@@ -1365,6 +1369,8 @@ $('mk-care-form').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   try { renderMask(await api('mask_care', { care: $('mk-care').value })); toast($('mk-care').value.trim() ? 'Saved. Customers who call back reach Customer Care first.' : 'Saved. Customers go straight to their technician.'); } catch (err) { toast(err.message); }
 });
+$('mk-music-on').addEventListener('click', async () => { try { toast('Making the welcome note…'); renderMask(await api('mask_music_save', { on: 1 })); toast('Welcome note is on.'); } catch (err) { toast(err.message); } });
+$('mk-music-off').addEventListener('click', async () => { try { renderMask(await api('mask_music_save', { on: '' })); toast('Welcome note is off.'); } catch (err) { toast(err.message); } });
 $('mk-ext-form').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   if (!$('mk-ext-phone').value.trim()) return toast('Enter the technician mobile.');

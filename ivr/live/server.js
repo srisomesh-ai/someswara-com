@@ -16,7 +16,7 @@ const { WebSocketServer, WebSocket } = require('ws');
 
 // Goes up by one whenever this file changes. The dashboard compares it with LIVE_VERSION in lib.php and tells the
 // owner when the copy running on the VPS is older than the website, so a forgotten installer run is noticed.
-const VERSION = 48;
+const VERSION = 49;
 const PORT = +(process.env.PORT || 8790);
 const IVR_API = process.env.IVR_API || 'https://someswara.com/ivr/api.php';
 const S_HTTP = process.env.SARVAM_HTTP || 'https://api.sarvam.ai';
@@ -1273,9 +1273,11 @@ function vobizAnswer(req, res, url) {
         // A customer calling back rings Customer Care. The keys Customer Care may press to pass the call on are reported
         // to the dashboard (callbackUrl); when the ringing is over, this server decides what comes next (action).
         const after = 'https://' + (req.headers.host || 'call.someswara.com') + '/vobiz/care?' + new URLSearchParams({ key, from, to, call, done: mask.done || '' });
-        // Exactly the instruction that worked on a live call (25 s ring, no welcome note). It is written to the log, with
+        // The instruction that worked on a live call (25 s ring), plus, only when the owner switched it on, what the caller
+        // hears while the phone rings (dialMusic). It is written to the log, with
         // the secret key hidden, so a call that Vobiz refuses can be read back.
-        const xml = '<?xml version="1.0" encoding="UTF-8"?><Response>' + rec + '<Dial callerId="' + xmlSafe(mask.caller_id) + '" timeout="25" timeLimit="1800" digitsMatchBLeg="' + xmlSafe(mask.keys || '0')
+        const xml = '<?xml version="1.0" encoding="UTF-8"?><Response>' + rec + '<Dial callerId="' + xmlSafe(mask.caller_id) + '" timeout="25" timeLimit="1800"'
+          + (mask.music ? ' dialMusic="' + xmlSafe(mask.music) + '"' : '') + ' digitsMatchBLeg="' + xmlSafe(mask.keys || '0')
           + '" callbackUrl="' + xmlSafe(mask.cb || '') + '" callbackMethod="POST" action="' + xmlSafe(after) + '" method="POST" redirect="true"><Number>' + xmlSafe(mask.to) + '</Number></Dial><Hangup/></Response>';
         log('to Vobiz:', xml.replace(/key=[a-f0-9]{32}/g, 'key=…').replace(/key%3D[a-f0-9]{32}/g, 'key%3D…').replace(/\+91\d{6}(\d{4})/g, '+91······$1'));
         res.end(xml);

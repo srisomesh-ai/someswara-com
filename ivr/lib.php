@@ -472,7 +472,7 @@ function phone_view(array $s): array {
 // Pairs live in mask.json: this is the test version, with pairs typed on the Masked calls page.
 function mask_data(): array {
     $d = read_json('mask.json');
-    $d += ['on' => false, 'pairs' => [], 'log' => [], 'care' => '', 'exts' => []];
+    $d += ['on' => false, 'pairs' => [], 'log' => [], 'care' => '', 'exts' => [], 'music' => false];
     $d['exts'] = array_filter((array)$d['exts'], 'is_array');   // forwarding numbers 1 to 9: each a technician's mobile and name
     $d['pairs'] = array_values(array_filter((array)$d['pairs'], 'is_array'));
     $d['log'] = array_values(array_filter((array)$d['log'], 'is_array'));
@@ -488,8 +488,8 @@ function mask_find(string $from): ?array {
     }
     return null;
 }
-const MASK_HELLO_ON = false;   // the welcome note before Customer Care rings (see mask_find): switched off, Vobiz dropped the call with it
-// What a customer hears first when the call is going to Customer Care, in her voice, before the ringing starts.
+// What a customer hears while Customer Care's phone rings, in her voice (Masked calls page: welcome note on or off).
+// It is given to Vobiz as the Dial's "dialMusic": an address that answers with Play instructions for the caller.
 const MASK_HELLO = 'Bharat GPS Tracker కి call చేసినందుకు ధన్యవాదాలు. దయచేసి line లో ఉండండి, మిమ్మల్ని customer care కి connect చేస్తున్నాము.';
 // The welcome note as a sound file, made once with her voice and kept. Null when it could not be made.
 function mask_hello_file(bool $make = false): ?array {
@@ -523,7 +523,7 @@ function mask_view(): array {
     $hide = fn(string $n) => $n === '' ? '' : substr($n, 0, 2) . '••••••' . substr($n, -2);
     $exts = []; foreach ($d['exts'] as $n => $e) $exts[] = ['n' => (int)$n, 'phone' => (string)($e['phone'] ?? ''), 'name' => (string)($e['name'] ?? '')];
     usort($exts, fn($a, $b) => $a['n'] <=> $b['n']);
-    return ['on' => (bool)$d['on'], 'from' => OUT_FROM, 'pairs' => $d['pairs'], 'care' => (string)$d['care'], 'exts' => $exts,
+    return ['on' => (bool)$d['on'], 'from' => OUT_FROM, 'pairs' => $d['pairs'], 'care' => (string)$d['care'], 'exts' => $exts, 'music' => !empty($d['music']),
         'log' => array_map(fn($l) => ['id' => (string)($l['id'] ?? ''), 'rec' => (int)($l['rec'] ?? 0), 'secs' => (int)($l['secs'] ?? 0), 'at' => (int)($l['at'] ?? 0), 'who' => (string)($l['who'] ?? ''), 'from' => $hide((string)($l['from'] ?? '')), 'to' => $hide((string)($l['to'] ?? '')),
             'note' => (string)($l['note'] ?? ''), 'status' => (string)($l['status'] ?? ''), 'care' => !empty($l['care']), 'fwd' => (string)($l['fwd'] ?? ''), 'to2' => $hide((string)($l['to2'] ?? '')), 'status2' => (string)($l['status2'] ?? '')], array_slice(array_reverse($d['log']), 0, 30))];
 }
@@ -1364,7 +1364,7 @@ function gps_result_text(array $r, string $why = '', bool $ver = false): string 
 
 // ---------- after a phone call ----------
 // TaskManager entry point that creates one unassigned task (ai-call-task.php in the TaskManager project).
-const LIVE_VERSION = 48;   // must match VERSION in live/server.js; the dashboard warns when the VPS runs an older copy
+const LIVE_VERSION = 49;   // must match VERSION in live/server.js; the dashboard warns when the VPS runs an older copy
 const REC_URL = 'https://call.someswara.com/rec';   // where the call server serves a recording, with a short-lived pass
 const TASK_URL = 'https://salmon-goldfish-110661.hostingersite.com/ai-call-task.php';
 
