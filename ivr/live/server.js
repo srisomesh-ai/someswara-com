@@ -16,7 +16,7 @@ const { WebSocketServer, WebSocket } = require('ws');
 
 // Goes up by one whenever this file changes. The dashboard compares it with LIVE_VERSION in lib.php and tells the
 // owner when the copy running on the VPS is older than the website, so a forgotten installer run is noticed.
-const VERSION = 43;
+const VERSION = 44;
 const PORT = +(process.env.PORT || 8790);
 const IVR_API = process.env.IVR_API || 'https://someswara.com/ivr/api.php';
 const S_HTTP = process.env.SARVAM_HTTP || 'https://api.sarvam.ai';
@@ -1203,10 +1203,23 @@ function mulawToPcm(buf) {
 
 const xmlSafe = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+// Masked calls: a technician and a customer reach each other through the Vobiz number. Before a call is given to her,
+// the dashboard is asked whether the caller is one of a pair; if so Vobiz is told to connect the two, showing the Vobiz
+// number to the one being called. While the dashboard says there are no pairs at all, it is not asked for a minute.
+let maskQuietUntil = 0;
+async function maskFor(key, from) {
+  if (Date.now() < maskQuietUntil || !from) return null;
+  try {
+    const m = await ivr('mask_find', { key, from }, 2500);
+    if (!m.any) maskQuietUntil = Date.now() + 60000;
+    return m.to ? m : null;
+  } catch (e) { log('masked calls: the dashboard could not be asked:', e.message); return null; }
+}
+
 function vobizAnswer(req, res, url) {
   let body = '';
   req.on('data', (c) => { if (body.length < 10000) body += c; });
-  req.on('end', () => {
+  req.on('end', async () => {
     const key = url.searchParams.get('key') || '';
     if (!/^[a-f0-9]{32}$/.test(key)) { log('Vobiz Answer URL refused: the key in the address is missing or malformed'); res.writeHead(404); res.end(); return; }
     let form = new URLSearchParams(body);
@@ -1220,6 +1233,14 @@ function vobizAnswer(req, res, url) {
     if (call) {
       vobizPending.set(call, { from, to });
       setTimeout(() => vobizPending.delete(call), 60000);
+    }
+    const mask = out ? null : await maskFor(key, from);
+    if (mask) {
+      log('Masked call: connecting a', mask.who || 'caller', 'to the other side through', mask.caller_id);
+      res.writeHead(200, { 'Content-Type': 'application/xml' });
+      res.end('<?xml version="1.0" encoding="UTF-8"?><Response><Dial callerId="' + xmlSafe(mask.caller_id) + '" timeout="40" timeLimit="1800"'
+        + (mask.done ? ' action="' + xmlSafe(mask.done) + '" method="POST"' : '') + '><Number>' + xmlSafe(mask.to) + '</Number></Dial><Hangup/></Response>');
+      return;
     }
     log(out ? 'Outgoing call answered by' : 'Vobiz call from', (out ? to : from) || '(no number)', '- telling Vobiz to stream it here');
     const ws = 'wss://' + (req.headers.host || 'call.someswara.com') + '/vobiz?' + new URLSearchParams({ key, from, to, call, out });

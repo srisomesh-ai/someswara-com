@@ -16,7 +16,7 @@ function fail(string $msg, int $code = 400): void { out(['error' => $msg], $code
 
 // Anything that changes data must be a POST sent by this page (custom header blocks cross-site forms).
 $writes = ['setup', 'login', 'logout', 'save_settings', 'call_start', 'call_turn', 'call_text', 'call_end', 'call_flag',
-    'training_save', 'correction_save', 'correction_ignore', 'live_token', 'phone_save', 'phone_newkey', 'train_save', 'product_save', 'product_remove', 'product_notes', 'gps_save', 'rec_token', 'areas_key', 'out_auth', 'out_test', 'areas_save', 'area_tech_add', 'area_tech_remove'];
+    'training_save', 'correction_save', 'correction_ignore', 'live_token', 'phone_save', 'phone_newkey', 'train_save', 'product_save', 'product_remove', 'product_notes', 'gps_save', 'rec_token', 'areas_key', 'out_auth', 'out_test', 'mask_save', 'mask_add', 'mask_remove', 'areas_save', 'area_tech_add', 'area_tech_remove'];
 if (in_array($action, $writes, true)) {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || ($_SERVER['HTTP_X_IVR'] ?? '') !== '1') fail('Bad request.', 400);
 }
@@ -70,6 +70,39 @@ if ($action === 'rec_check') {
 
 // A real phone call has reached the live call server. The secret key in the address Exotel was given is the pass.
 if ($action === 'out_tick') out(['said' => out_tick()]);
+
+// Masked calls. The call server asks, before it answers a call on the Bharat GPS number: is this caller one of a
+// technician and customer pair? "any" tells it whether there is anything to look up at all, so it can skip asking.
+if ($action === 'mask_find') {
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') fail('Bad request.', 400);
+    $s = settings();
+    if (empty($s['phone_key']) || !hash_equals((string)$s['phone_key'], (string)($_POST['key'] ?? ''))) out(['to' => '', 'any' => false]);
+    $d = mask_data();
+    $any = $d['on'] && count($d['pairs']) > 0;
+    $from = phone_digits($_POST['from'] ?? '');
+    $m = $any ? mask_find($from) : null;
+    if (!$m) out(['to' => '', 'any' => $any]);
+    $id = bin2hex(random_bytes(6));
+    $d['log'][] = ['id' => $id, 'at' => time(), 'who' => $m['who'], 'from' => $from, 'to' => $m['to'], 'note' => (string)($m['pair']['note'] ?? ''), 'status' => 'connecting'];
+    $d['log'] = array_slice($d['log'], -200);
+    write_json('mask.json', $d);
+    out(['to' => '+91' . $m['to'], 'caller_id' => OUT_FROM, 'any' => true, 'id' => $id, 'who' => $m['who'],
+        'done' => 'https://' . ($_SERVER['HTTP_HOST'] ?? 'someswara.com') . strtok((string)($_SERVER['REQUEST_URI'] ?? '/ivr/api.php'), '?') . '?action=mask_done&id=' . $id . '&key=' . $s['phone_key']]);
+}
+// Vobiz reports how the connected call ended (answered, busy, no answer).
+if ($action === 'mask_done') {
+    $s = settings();
+    if (empty($s['phone_key']) || !hash_equals((string)$s['phone_key'], (string)($_GET['key'] ?? ''))) fail('Bad key.', 403);
+    $st = '';
+    foreach ($_POST + $_GET as $k => $v) if (strtolower((string)$k) === 'dialstatus') $st = clean_line((string)$v, 20);
+    $d = mask_data();
+    foreach ($d['log'] as &$l) if (($l['id'] ?? '') === (string)($_GET['id'] ?? '')) $l['status'] = $st !== '' ? $st : 'ended';
+    unset($l);
+    write_json('mask.json', $d);
+    header('Content-Type: application/xml');
+    echo '<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>';
+    exit;
+}
 
 if ($action === 'phone_config') {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') fail('Bad request.', 400);
@@ -631,6 +664,32 @@ case 'train_save':   // who may teach her by voice
 
 case 'out_get':
     out(out_view());
+
+case 'mask_get':
+    out(mask_view());
+
+case 'mask_save': {   // masked calls on or off
+    $d = mask_data();
+    $d['on'] = !empty($_POST['on']);
+    write_json('mask.json', $d);
+    out(mask_view());
+}
+case 'mask_add': {
+    $tech = phone_digits($_POST['tech'] ?? ''); $cust = phone_digits($_POST['cust'] ?? '');
+    if (!preg_match('~^[6-9]\d{9}$~', $tech) || !preg_match('~^[6-9]\d{9}$~', $cust)) fail('Enter both mobile numbers, 10 digits each.');
+    if ($tech === $cust) fail('The technician and the customer must be two different numbers.');
+    $d = mask_data();
+    if (count($d['pairs']) >= 200) fail('Remove some old pairs first.');
+    $d['pairs'][] = ['id' => bin2hex(random_bytes(6)), 'tech' => $tech, 'cust' => $cust, 'note' => clean_line($_POST['note'] ?? '', 80), 'at' => time()];
+    write_json('mask.json', $d);
+    out(mask_view());
+}
+case 'mask_remove': {
+    $d = mask_data();
+    $d['pairs'] = array_values(array_filter($d['pairs'], fn($p) => ($p['id'] ?? '') !== (string)($_POST['id'] ?? '')));
+    write_json('mask.json', $d);
+    out(mask_view());
+}
 case 'out_auth': {   // save the Vobiz Auth ID and Auth Token, then ask Vobiz whether it accepts them
     $s = settings();
     foreach (['id' => 'vobiz_id', 'token' => 'vobiz_token'] as $f => $k) {

@@ -68,3 +68,10 @@ hear a call-back message and the call ends. Phone calls are saved in the call lo
 - Hamara Service has its own Answer URL key (`settings.json` → `hs.phone_key`), so a phone call is known by its key. Its test numbers, voice, greeting, rules and examples (`training_hs.json`) and "What she knows" text are its own. Its calls carry `biz: hs` and show only in its call history.
 - On these calls she only explains (`HS_PROMPT` in `lib.php`): no booking, no task, no email, no outgoing calls. The default knowledge (`HS_KNOW`) was written from the hamaraservice.com catalogue and can be edited on the "What she knows" page.
 - Language is automatic. The call server gets one prompt and one language code per language (`HS_LANGS`, eleven languages) and `plain: true`, which switches off the Bharat GPS fixed scripts and bookings. It follows the caller by the script of their words (`detectAny` in `server.js`, version 37).
+
+## Masked calls (test version)
+
+- Page: Masked calls (Bharat GPS Tracker). Pairs of one technician mobile and one customer mobile are typed there and kept in `mask.json`.
+- Before the call server streams a Vobiz call to her, it asks `api.php?action=mask_find` (phone key, caller number). If the caller is in a pair, it answers Vobiz with `<Dial callerId="the Vobiz number"><Number>the other mobile</Number></Dial>`, so the two talk and each sees only the Vobiz number. Anyone else gets the AI agent as before.
+- Vobiz posts the result (`DialStatus`) to `api.php?action=mask_done`, shown under "Latest masked calls".
+- Next step, not built: TaskManager supplies the pairs when a task is assigned and removes them when it is closed, and its WhatsApp messages show the Vobiz number.

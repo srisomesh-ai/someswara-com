@@ -465,6 +465,36 @@ function phone_view(array $s): array {
     ];
 }
 
+// ---------- masked calls ----------
+// A technician and a customer talk through the Vobiz number and never see each other's mobile number. Each pair is
+// one technician mobile and one customer mobile. When either of them calls the Vobiz number, the call server asks
+// here who is calling and is told to connect the call to the other one, showing the Vobiz number as the caller.
+// Pairs live in mask.json: this is the test version, with pairs typed on the Masked calls page.
+function mask_data(): array {
+    $d = read_json('mask.json');
+    $d += ['on' => false, 'pairs' => [], 'log' => []];
+    $d['pairs'] = array_values(array_filter((array)$d['pairs'], 'is_array'));
+    $d['log'] = array_values(array_filter((array)$d['log'], 'is_array'));
+    return $d;
+}
+// Who should this caller be connected to? The newest pair wins when a number is in more than one.
+function mask_find(string $from): ?array {
+    $d = mask_data();
+    if (!$d['on'] || $from === '') return null;
+    foreach (array_reverse($d['pairs']) as $p) {
+        if (($p['tech'] ?? '') === $from) return ['to' => (string)$p['cust'], 'who' => 'technician', 'pair' => $p];
+        if (($p['cust'] ?? '') === $from) return ['to' => (string)$p['tech'], 'who' => 'customer', 'pair' => $p];
+    }
+    return null;
+}
+function mask_view(): array {
+    $d = mask_data();
+    $hide = fn(string $n) => $n === '' ? '' : substr($n, 0, 2) . '••••••' . substr($n, -2);
+    return ['on' => (bool)$d['on'], 'from' => OUT_FROM, 'pairs' => $d['pairs'],
+        'log' => array_map(fn($l) => ['at' => (int)($l['at'] ?? 0), 'who' => (string)($l['who'] ?? ''), 'from' => $hide((string)($l['from'] ?? '')), 'to' => $hide((string)($l['to'] ?? '')),
+            'note' => (string)($l['note'] ?? ''), 'status' => (string)($l['status'] ?? '')], array_slice(array_reverse($d['log']), 0, 30))];
+}
+
 // ---------- business profiles ----------
 // The dashboard serves more than one business. '' is Bharat GPS Tracker, exactly as before. 'hs' is Hamara Service:
 // its own phone number (its own Answer URL key), greeting, knowledge and call history. On Hamara Service calls she
@@ -1301,7 +1331,7 @@ function gps_result_text(array $r, string $why = '', bool $ver = false): string 
 
 // ---------- after a phone call ----------
 // TaskManager entry point that creates one unassigned task (ai-call-task.php in the TaskManager project).
-const LIVE_VERSION = 43;   // must match VERSION in live/server.js; the dashboard warns when the VPS runs an older copy
+const LIVE_VERSION = 44;   // must match VERSION in live/server.js; the dashboard warns when the VPS runs an older copy
 const REC_URL = 'https://call.someswara.com/rec';   // where the call server serves a recording, with a short-lived pass
 const TASK_URL = 'https://salmon-goldfish-110661.hostingersite.com/ai-call-task.php';
 
