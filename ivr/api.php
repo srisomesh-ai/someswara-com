@@ -105,7 +105,7 @@ if ($action === 'mask_key') {
     $id = preg_replace('~[^a-f0-9]~', '', (string)($_GET['id'] ?? ''));
     $d = mask_data(); $entry = null;
     foreach ($d['log'] as $l) if (($l['id'] ?? '') === $id) $entry = $l;
-    if (!$entry || empty($entry['care']) || !empty($entry['fwd'])) out(['ok' => false]);
+    if (!$entry || empty($entry['care']) || (string)($entry['fwd'] ?? '') !== '') out(['ok' => false]);   // already passed on: a second key does nothing
     $to = $digit === '0' ? (string)($entry['tech'] ?? '') : (string)(($d['exts'][$digit] ?? [])['phone'] ?? '');
     if (!preg_match('~^[6-9]\d{9}$~', $to)) out(['ok' => false, 'why' => 'no technician on that key']);
     $aleg = clean_line((string)($in['dialaleguuid'] ?? ($in['calluuid'] ?? ($entry['call'] ?? ''))), 80);
@@ -184,7 +184,7 @@ if ($action === 'mask_done') {
     $st = '';
     foreach ($_POST + $_GET as $k => $v) if (strtolower((string)$k) === 'dialstatus') $st = clean_line((string)$v, 20);
     $d = mask_data();
-    foreach ($d['log'] as &$l) if (($l['id'] ?? '') === (string)($_GET['id'] ?? '')) { if (!empty($_GET['fwd'])) $l['status2'] = $st !== '' ? $st : 'ended'; elseif (empty($l['fwd'])) $l['status'] = $st !== '' ? $st : 'ended'; }
+    foreach ($d['log'] as &$l) if (($l['id'] ?? '') === (string)($_GET['id'] ?? '')) { if (!empty($_GET['fwd'])) $l['status2'] = $st !== '' ? $st : 'ended'; elseif ((string)($l['fwd'] ?? '') === '') $l['status'] = $st !== '' ? $st : 'ended'; }
     unset($l);
     write_json('mask.json', $d);
     header('Content-Type: application/xml');
