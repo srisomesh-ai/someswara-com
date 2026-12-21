@@ -412,7 +412,7 @@ textarea{font:inherit;color:var(--text);width:100%;padding:12px;border-radius:8p
       </div>
       <form class="card stack" id="mk-care-form" style="gap:14px">
         <h2>2. Customer Care</h2>
-        <div class="hint14">When a customer calls back, this mobile rings first, showing your number <b>79658 60846</b>. To pass the call on, Customer Care presses a key while talking: <b>0</b> sends it to that customer's own technician, <b>1 to 9</b> sends it to the technician with that number below. The customer hears ringing. If Customer Care does not pick up in 30 seconds, the AI agent answers.</div>
+        <div class="hint14">When a customer calls back, this mobile rings first, showing your number <b>79658 60846</b>. To pass the call on, Customer Care presses a key while talking: <b>0</b> sends it to that customer's own technician, <b>1 to 9</b> sends it to the technician with that number below. The customer hears ringing. If Customer Care does not pick up in 25 seconds, the AI agent answers.</div>
         <div class="row">
           <div class="field" style="flex:1 1 220px"><label for="mk-care">Customer Care mobile</label><input id="mk-care" type="tel" inputmode="numeric" maxlength="14" placeholder="10 digits" autocomplete="off"></div>
         </div>
