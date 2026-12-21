@@ -87,7 +87,36 @@ if ($action === 'mask_find') {
     $d['log'] = array_slice($d['log'], -200);
     write_json('mask.json', $d);
     out(['to' => '+91' . $m['to'], 'caller_id' => OUT_FROM, 'any' => true, 'id' => $id, 'who' => $m['who'],
-        'done' => 'https://' . ($_SERVER['HTTP_HOST'] ?? 'someswara.com') . strtok((string)($_SERVER['REQUEST_URI'] ?? '/ivr/api.php'), '?') . '?action=mask_done&id=' . $id . '&key=' . $s['phone_key']]);
+        'done' => 'https://' . ($_SERVER['HTTP_HOST'] ?? 'someswara.com') . strtok((string)($_SERVER['REQUEST_URI'] ?? '/ivr/api.php'), '?') . '?action=mask_done&id=' . $id . '&key=' . $s['phone_key'],
+        'rec' => 'https://' . ($_SERVER['HTTP_HOST'] ?? 'someswara.com') . strtok((string)($_SERVER['REQUEST_URI'] ?? '/ivr/api.php'), '?') . '?action=mask_rec&id=' . $id . '&key=' . $s['phone_key']]);
+}
+// Vobiz reports that the recording of a masked call is ready. The file is copied here, next to the dashboard's own
+// data, so it plays only for the logged-in owner; it is removed after 30 days.
+if ($action === 'mask_rec') {
+    $s = settings();
+    if (empty($s['phone_key']) || !hash_equals((string)$s['phone_key'], (string)($_GET['key'] ?? ''))) fail('Bad key.', 403);
+    $in = array_change_key_case($_POST + $_GET, CASE_LOWER);
+    $url = (string)($in['recordurl'] ?? ($in['recordfile'] ?? ''));
+    $id = preg_replace('~[^a-f0-9]~', '', (string)($_GET['id'] ?? ''));
+    if ($id === '' || !preg_match('~^https://~', $url)) out(['ok' => false]);
+    $dir = DATA_DIR . '/maskrec';
+    if (!is_dir($dir)) @mkdir($dir, 0700, true);
+    foreach (glob($dir . '/*.mp3') ?: [] as $old) if (filemtime($old) < time() - 30 * 86400) @unlink($old);
+    $saved = false;
+    [$vid, $vtok] = vobiz_auth();
+    $tries = [[]];   // first as a plain link; the Vobiz pass is sent only to Vobiz's own servers
+    if (preg_match('~(^|\.)vobiz\.ai$~i', (string)parse_url($url, PHP_URL_HOST)) && $vid !== '') $tries[] = ['X-Auth-ID: ' . $vid, 'X-Auth-Token: ' . $vtok];
+    foreach ($tries as $hdr) {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => true, CURLOPT_TIMEOUT => 40, CURLOPT_HTTPHEADER => $hdr, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS]);
+        $bin = curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+        if ($code === 200 && is_string($bin) && strlen($bin) > 2000 && strlen($bin) < 40 * 1024 * 1024 && $bin[0] !== '<' && $bin[0] !== '{') { $saved = file_put_contents("$dir/$id.mp3", $bin) !== false; break; }
+    }
+    $d = mask_data();
+    foreach ($d['log'] as &$l) if (($l['id'] ?? '') === $id) { $l['rec'] = $saved ? 1 : -1; $l['secs'] = (int)round((float)($in['recordingduration'] ?? 0)); }
+    unset($l);
+    write_json('mask.json', $d);
+    out(['ok' => $saved]);
 }
 // Vobiz reports how the connected call ended (answered, busy, no answer).
 if ($action === 'mask_done') {
@@ -667,6 +696,17 @@ case 'out_get':
 
 case 'mask_get':
     out(mask_view());
+
+case 'mask_audio': {   // play one masked call's recording (logged-in owner only)
+    $id = preg_replace('~[^a-f0-9]~', '', (string)($_GET['id'] ?? ''));
+    $f = DATA_DIR . "/maskrec/$id.mp3";
+    if ($id === '' || !is_file($f)) fail('This recording is not here any more.', 404);
+    header('Content-Type: audio/mpeg');
+    header('Content-Length: ' . filesize($f));
+    header('Cache-Control: private, max-age=3600');
+    readfile($f);
+    exit;
+}
 
 case 'mask_save': {   // masked calls on or off
     $d = mask_data();

@@ -425,6 +425,7 @@ textarea{font:inherit;color:var(--text);width:100%;padding:12px;border-radius:8p
       </div>
       <div class="card stack" style="gap:12px">
         <h2>4. Latest masked calls</h2>
+        <div class="hint">Both voices are recorded. A recording appears here a minute or two after the call ends and is kept for 30 days.</div>
         <div id="mk-log" class="stack" style="gap:6px"></div>
       </div>
     </div>
@@ -1319,6 +1320,11 @@ function renderMask(d) {
   for (const l of d.log) {
     const e = document.createElement('div'); e.className = 'hint14';
     e.textContent = new Date(l.at * 1000).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + ': ' + l.who + ' ' + l.from + ' called, connected to ' + l.to + ' (' + (said[l.status] || l.status) + ')' + (l.note ? ' · ' + l.note : '');
+    if (l.rec === 1) {
+      const a = document.createElement('audio'); a.controls = true; a.preload = 'none'; a.style.cssText = 'display:block;width:100%;max-width:420px;margin-top:4px';
+      a.src = 'api.php?action=mask_audio&id=' + encodeURIComponent(l.id);
+      e.appendChild(a);
+    } else if (l.rec === -1) e.append(' · recording could not be copied from Vobiz');
     lg.appendChild(e);
   }
 }

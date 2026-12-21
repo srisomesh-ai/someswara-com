@@ -16,7 +16,7 @@ const { WebSocketServer, WebSocket } = require('ws');
 
 // Goes up by one whenever this file changes. The dashboard compares it with LIVE_VERSION in lib.php and tells the
 // owner when the copy running on the VPS is older than the website, so a forgotten installer run is noticed.
-const VERSION = 44;
+const VERSION = 45;
 const PORT = +(process.env.PORT || 8790);
 const IVR_API = process.env.IVR_API || 'https://someswara.com/ivr/api.php';
 const S_HTTP = process.env.SARVAM_HTTP || 'https://api.sarvam.ai';
@@ -1238,7 +1238,9 @@ function vobizAnswer(req, res, url) {
     if (mask) {
       log('Masked call: connecting a', mask.who || 'caller', 'to the other side through', mask.caller_id);
       res.writeHead(200, { 'Content-Type': 'application/xml' });
-      res.end('<?xml version="1.0" encoding="UTF-8"?><Response><Dial callerId="' + xmlSafe(mask.caller_id) + '" timeout="40" timeLimit="1800"'
+      // Record first, so the whole talk between the two is kept; Vobiz tells the dashboard when the file is ready.
+      const rec = mask.rec ? '<Record recordSession="true" maxLength="1800" playBeep="false" fileFormat="mp3" redirect="false" callbackUrl="' + xmlSafe(mask.rec) + '" callbackMethod="POST"/>' : '';
+      res.end('<?xml version="1.0" encoding="UTF-8"?><Response>' + rec + '<Dial callerId="' + xmlSafe(mask.caller_id) + '" timeout="40" timeLimit="1800"'
         + (mask.done ? ' action="' + xmlSafe(mask.done) + '" method="POST"' : '') + '><Number>' + xmlSafe(mask.to) + '</Number></Dial><Hangup/></Response>');
       return;
     }

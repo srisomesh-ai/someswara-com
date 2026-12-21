@@ -491,7 +491,7 @@ function mask_view(): array {
     $d = mask_data();
     $hide = fn(string $n) => $n === '' ? '' : substr($n, 0, 2) . '••••••' . substr($n, -2);
     return ['on' => (bool)$d['on'], 'from' => OUT_FROM, 'pairs' => $d['pairs'],
-        'log' => array_map(fn($l) => ['at' => (int)($l['at'] ?? 0), 'who' => (string)($l['who'] ?? ''), 'from' => $hide((string)($l['from'] ?? '')), 'to' => $hide((string)($l['to'] ?? '')),
+        'log' => array_map(fn($l) => ['id' => (string)($l['id'] ?? ''), 'rec' => (int)($l['rec'] ?? 0), 'secs' => (int)($l['secs'] ?? 0), 'at' => (int)($l['at'] ?? 0), 'who' => (string)($l['who'] ?? ''), 'from' => $hide((string)($l['from'] ?? '')), 'to' => $hide((string)($l['to'] ?? '')),
             'note' => (string)($l['note'] ?? ''), 'status' => (string)($l['status'] ?? '')], array_slice(array_reverse($d['log']), 0, 30))];
 }
 
@@ -1331,7 +1331,7 @@ function gps_result_text(array $r, string $why = '', bool $ver = false): string 
 
 // ---------- after a phone call ----------
 // TaskManager entry point that creates one unassigned task (ai-call-task.php in the TaskManager project).
-const LIVE_VERSION = 44;   // must match VERSION in live/server.js; the dashboard warns when the VPS runs an older copy
+const LIVE_VERSION = 45;   // must match VERSION in live/server.js; the dashboard warns when the VPS runs an older copy
 const REC_URL = 'https://call.someswara.com/rec';   // where the call server serves a recording, with a short-lived pass
 const TASK_URL = 'https://salmon-goldfish-110661.hostingersite.com/ai-call-task.php';
 
