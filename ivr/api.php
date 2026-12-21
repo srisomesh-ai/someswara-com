@@ -91,8 +91,19 @@ if ($action === 'mask_find') {
     $d['log'] = array_slice($d['log'], -200);
     write_json('mask.json', $d);
     $pay = ['to' => '+91' . ($care ? $d['care'] : $m['to']), 'caller_id' => OUT_FROM, 'any' => true, 'id' => $id, 'who' => $m['who'], 'done' => mask_url('mask_done', $id), 'rec' => mask_url('mask_rec', $id)];
+    if ($care && ($hf = mask_hello_file())) $pay['hello'] = mask_url('mask_hello', $id, '&f=welcome.' . $hf['ext']);   // welcome note, played before Customer Care rings
     if ($care) $pay += ['care' => true, 'keys' => implode(',', array_merge(['0'], array_map('strval', array_keys($d['exts'])))), 'cb' => mask_url('mask_key', $id)];
     out($pay);
+}
+// The welcome note a customer hears before Customer Care rings. Only a sound file; nothing private in it.
+if ($action === 'mask_hello') {
+    $f = mask_hello_file();
+    if (!$f) fail('Not here.', 404);
+    header('Content-Type: ' . $f['mime']);
+    header('Content-Length: ' . filesize($f['path']));
+    header('Cache-Control: public, max-age=86400');
+    readfile($f['path']);
+    exit;
 }
 // Customer Care pressed a key during the call. 0 = this customer's own technician, 1 to 9 = the technician with that
 // number. The customer's side of the call is moved to that technician, and Customer Care's side is ended.
@@ -183,7 +194,11 @@ if ($action === 'mask_done') {
     if (empty($s['phone_key']) || !hash_equals((string)$s['phone_key'], (string)($_GET['key'] ?? ''))) fail('Bad key.', 403);
     $st = '';
     foreach ($_POST + $_GET as $k => $v) if (strtolower((string)$k) === 'dialstatus') $st = clean_line((string)$v, 20);
+    $bleg = '';
+    foreach ($_POST + $_GET as $k => $v) if (strtolower((string)$k) === 'dialbleguuid') $bleg = clean_line((string)$v, 80);
     $d = mask_data();
+    // Customer Care did not take the call and the AI agent is answering it: make sure the Customer Care phone stops ringing.
+    if ($bleg !== '' && $st !== 'completed' && empty($_GET['fwd'])) foreach ($d['log'] as $l0) if (($l0['id'] ?? '') === (string)($_GET['id'] ?? '') && !empty($l0['care'])) vobiz_api('DELETE', '/Call/' . rawurlencode($bleg) . '/');
     foreach ($d['log'] as &$l) if (($l['id'] ?? '') === (string)($_GET['id'] ?? '')) { if (!empty($_GET['fwd'])) $l['status2'] = $st !== '' ? $st : 'ended'; elseif ((string)($l['fwd'] ?? '') === '') $l['status'] = $st !== '' ? $st : 'ended'; }
     unset($l);
     write_json('mask.json', $d);
@@ -754,6 +769,7 @@ case 'out_get':
     out(out_view());
 
 case 'mask_get':
+    if (mask_data()['care'] !== '') mask_hello_file(true);   // a care number saved before the welcome note existed: make it now
     out(mask_view());
 
 case 'mask_audio': {   // play one masked call's recording (logged-in owner only)
@@ -788,6 +804,7 @@ case 'mask_care': {   // Customer Care mobile: customers who call back reach it 
     if ($c !== '' && !preg_match('~^[6-9]\d{9}$~', $n)) fail('Enter the Customer Care mobile, 10 digits.');
     $d = mask_data(); $d['care'] = $c === '' ? '' : $n;
     write_json('mask.json', $d);
+    if ($c !== '') mask_hello_file(true);   // make the welcome note now, so the first caller does not wait for it
     out(mask_view());
 }
 case 'mask_ext': {   // a technician's forwarding number (1 to 9). An empty mobile removes it.

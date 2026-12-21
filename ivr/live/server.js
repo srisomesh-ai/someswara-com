@@ -16,7 +16,7 @@ const { WebSocketServer, WebSocket } = require('ws');
 
 // Goes up by one whenever this file changes. The dashboard compares it with LIVE_VERSION in lib.php and tells the
 // owner when the copy running on the VPS is older than the website, so a forgotten installer run is noticed.
-const VERSION = 46;
+const VERSION = 47;
 const PORT = +(process.env.PORT || 8790);
 const IVR_API = process.env.IVR_API || 'https://someswara.com/ivr/api.php';
 const S_HTTP = process.env.SARVAM_HTTP || 'https://api.sarvam.ai';
@@ -1232,11 +1232,11 @@ function vobizCareDone(req, res, url) {
     if (!/^[a-f0-9]{32}$/.test(key)) { res.writeHead(404); res.end(); return; }
     let form = new URLSearchParams(body);
     try { if (body.trim().startsWith('{')) form = new URLSearchParams(Object.entries(JSON.parse(body)).map(([k, v]) => [k, String(v)])); } catch (e) { /* not JSON */ }
-    let status = '';
-    for (const src of [form, url.searchParams]) for (const [k, v] of src) if (k.toLowerCase() === 'dialstatus') status = String(v).toLowerCase();
+    let status = '', bleg = '';
+    for (const src of [form, url.searchParams]) for (const [k, v] of src) { if (k.toLowerCase() === 'dialstatus') status = String(v).toLowerCase(); if (k.toLowerCase() === 'dialbleguuid') bleg = String(v); }
     const q = { key, from: url.searchParams.get('from') || '', to: url.searchParams.get('to') || '', call: url.searchParams.get('call') || '', out: '' };
     const done = url.searchParams.get('done') || '';
-    if (/^https:\/\//.test(done)) fetch(done, { method: 'POST', body: new URLSearchParams({ DialStatus: status || 'ended' }), signal: AbortSignal.timeout(8000) }).catch(() => {});
+    if (/^https:\/\//.test(done)) fetch(done, { method: 'POST', body: new URLSearchParams({ DialStatus: status || 'ended', DialBLegUUID: bleg }), signal: AbortSignal.timeout(8000) }).catch(() => {});   // the dashboard also stops Customer Care's phone ringing
     res.writeHead(200, { 'Content-Type': 'application/xml' });
     if (status === 'completed' || status === '') { res.end('<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>'); return; }
     log('Customer Care did not take the call (' + status + ') - she answers it');
@@ -1273,7 +1273,8 @@ function vobizAnswer(req, res, url) {
         // A customer calling back rings Customer Care. The keys Customer Care may press to pass the call on are reported
         // to the dashboard (callbackUrl); when the ringing is over, this server decides what comes next (action).
         const after = 'https://' + (req.headers.host || 'call.someswara.com') + '/vobiz/care?' + new URLSearchParams({ key, from, to, call, done: mask.done || '' });
-        res.end('<?xml version="1.0" encoding="UTF-8"?><Response>' + rec + '<Dial callerId="' + xmlSafe(mask.caller_id) + '" timeout="25" timeLimit="1800" digitsMatchBLeg="' + xmlSafe(mask.keys || '0')
+        const hello = mask.hello ? '<Play>' + xmlSafe(mask.hello) + '</Play>' : '';   // the welcome note, then the customer hears ringing
+        res.end('<?xml version="1.0" encoding="UTF-8"?><Response>' + rec + hello + '<Dial callerId="' + xmlSafe(mask.caller_id) + '" timeout="30" timeLimit="1800" digitsMatchBLeg=""' + xmlSafe(mask.keys || '0')
           + '" callbackUrl="' + xmlSafe(mask.cb || '') + '" callbackMethod="POST" action="' + xmlSafe(after) + '" method="POST" redirect="true"><Number>' + xmlSafe(mask.to) + '</Number></Dial><Hangup/></Response>');
         return;
       }

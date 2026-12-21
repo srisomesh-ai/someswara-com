@@ -488,6 +488,20 @@ function mask_find(string $from): ?array {
     }
     return null;
 }
+// What a customer hears first when the call is going to Customer Care, in her voice, before the ringing starts.
+const MASK_HELLO = 'Bharat GPS Tracker కి call చేసినందుకు ధన్యవాదాలు. దయచేసి line లో ఉండండి, మిమ్మల్ని customer care కి connect చేస్తున్నాము.';
+// The welcome note as a sound file, made once with her voice and kept. Null when it could not be made.
+function mask_hello_file(bool $make = false): ?array {
+    $base = DATA_DIR . '/mask_hello_' . substr(md5(MASK_HELLO . '|' . current_voice()), 0, 10);
+    foreach (['mp3' => 'audio/mpeg', 'wav' => 'audio/wav'] as $ext => $mime) if (is_file("$base.$ext")) return ['path' => "$base.$ext", 'mime' => $mime, 'ext' => $ext];
+    if (!$make || sarvam_key() === '') return null;
+    $t = sarvam_tts(MASK_HELLO, current_voice(), 'te');
+    $bin = isset($t['audio']) ? base64_decode((string)$t['audio'], true) : false;
+    if ($bin === false || strlen($bin) < 1000) return null;
+    $ext = substr($bin, 0, 4) === 'RIFF' ? 'wav' : 'mp3';
+    if (file_put_contents("$base.$ext", $bin) === false) return null;
+    return ['path' => "$base.$ext", 'mime' => $ext === 'wav' ? 'audio/wav' : 'audio/mpeg', 'ext' => $ext];
+}
 // One request to the Vobiz API (transfer a call, end a call). Returns the HTTP code.
 function vobiz_api(string $method, string $path, ?array $body = null): int {
     [$id, $tok] = vobiz_auth();
@@ -1349,7 +1363,7 @@ function gps_result_text(array $r, string $why = '', bool $ver = false): string 
 
 // ---------- after a phone call ----------
 // TaskManager entry point that creates one unassigned task (ai-call-task.php in the TaskManager project).
-const LIVE_VERSION = 46;   // must match VERSION in live/server.js; the dashboard warns when the VPS runs an older copy
+const LIVE_VERSION = 47;   // must match VERSION in live/server.js; the dashboard warns when the VPS runs an older copy
 const REC_URL = 'https://call.someswara.com/rec';   // where the call server serves a recording, with a short-lived pass
 const TASK_URL = 'https://salmon-goldfish-110661.hostingersite.com/ai-call-task.php';
 
