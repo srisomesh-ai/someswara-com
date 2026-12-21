@@ -91,7 +91,8 @@ if ($action === 'mask_find') {
     $d['log'] = array_slice($d['log'], -200);
     write_json('mask.json', $d);
     $pay = ['to' => '+91' . ($care ? $d['care'] : $m['to']), 'caller_id' => OUT_FROM, 'any' => true, 'id' => $id, 'who' => $m['who'], 'done' => mask_url('mask_done', $id), 'rec' => mask_url('mask_rec', $id)];
-    if ($care && ($hf = mask_hello_file())) $pay['hello'] = mask_url('mask_hello', $id, '&f=welcome.' . $hf['ext']);   // welcome note, played before Customer Care rings
+    // Off: on a live call Vobiz refused the call (busy tone) when the welcome note was played before the Dial.
+    if (MASK_HELLO_ON && $care && ($hf = mask_hello_file())) $pay['hello'] = mask_url('mask_hello', $id, '&f=welcome.' . $hf['ext']);   // welcome note, played before Customer Care rings
     if ($care) $pay += ['care' => true, 'keys' => implode(',', array_merge(['0'], array_map('strval', array_keys($d['exts'])))), 'cb' => mask_url('mask_key', $id)];
     out($pay);
 }
@@ -769,7 +770,7 @@ case 'out_get':
     out(out_view());
 
 case 'mask_get':
-    if (mask_data()['care'] !== '') mask_hello_file(true);   // a care number saved before the welcome note existed: make it now
+    if (MASK_HELLO_ON && mask_data()['care'] !== '') mask_hello_file(true);   // a care number saved before the welcome note existed: make it now
     out(mask_view());
 
 case 'mask_audio': {   // play one masked call's recording (logged-in owner only)
@@ -804,7 +805,7 @@ case 'mask_care': {   // Customer Care mobile: customers who call back reach it 
     if ($c !== '' && !preg_match('~^[6-9]\d{9}$~', $n)) fail('Enter the Customer Care mobile, 10 digits.');
     $d = mask_data(); $d['care'] = $c === '' ? '' : $n;
     write_json('mask.json', $d);
-    if ($c !== '') mask_hello_file(true);   // make the welcome note now, so the first caller does not wait for it
+    if ($c !== '' && MASK_HELLO_ON) mask_hello_file(true);   // make the welcome note now, so the first caller does not wait for it
     out(mask_view());
 }
 case 'mask_ext': {   // a technician's forwarding number (1 to 9). An empty mobile removes it.

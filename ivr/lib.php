@@ -488,6 +488,7 @@ function mask_find(string $from): ?array {
     }
     return null;
 }
+const MASK_HELLO_ON = false;   // the welcome note before Customer Care rings (see mask_find): switched off, Vobiz dropped the call with it
 // What a customer hears first when the call is going to Customer Care, in her voice, before the ringing starts.
 const MASK_HELLO = 'Bharat GPS Tracker కి call చేసినందుకు ధన్యవాదాలు. దయచేసి line లో ఉండండి, మిమ్మల్ని customer care కి connect చేస్తున్నాము.';
 // The welcome note as a sound file, made once with her voice and kept. Null when it could not be made.
