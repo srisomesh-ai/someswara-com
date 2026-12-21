@@ -74,4 +74,5 @@ hear a call-back message and the call ends. Phone calls are saved in the call lo
 - Page: Masked calls (Bharat GPS Tracker). Pairs of one technician mobile and one customer mobile are typed there and kept in `mask.json`.
 - Before the call server streams a Vobiz call to her, it asks `api.php?action=mask_find` (phone key, caller number). If the caller is in a pair, it answers Vobiz with `<Dial callerId="the Vobiz number"><Number>the other mobile</Number></Dial>`, so the two talk and each sees only the Vobiz number. Anyone else gets the AI agent as before.
 - Vobiz posts the result (`DialStatus`) to `api.php?action=mask_done`, shown under "Latest masked calls".
-- Next step, not built: TaskManager supplies the pairs when a task is assigned and removes them when it is closed, and its WhatsApp messages show the Vobiz number.
+- TaskManager sets a pair with `POST api.php?action=mask_set` (`auth` = the SHA-256 it keeps of the call-agent key, `tech`, `cust`, `note`; `remove=1` drops the pair). The newest pair of a technician is the customer his next call reaches; a customer reaches the technician of their newest pair.
+- Both voices are recorded by Vobiz (`<Record recordSession>` before the Dial); `mask_rec` copies the file into the data folder and `mask_audio` plays it for the logged-in owner.

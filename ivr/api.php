@@ -118,6 +118,23 @@ if ($action === 'mask_rec') {
     write_json('mask.json', $d);
     out(['ok' => $saved]);
 }
+// TaskManager says which customer a technician is about to call (the technician pressed Call on a task), or that a
+// task is closed. The pass is the SHA-256 of the key the call agent uses towards TaskManager, which TaskManager keeps.
+// The pair goes to the end of the list, so this technician's next call reaches this customer; his older pairs stay,
+// so those customers can still reach him. Pairs are dropped after 30 days.
+if ($action === 'mask_set') {
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') fail('Bad request.', 400);
+    $auth = (string)($_POST['auth'] ?? '');
+    if (strlen($auth) !== 64 || !hash_equals(hash('sha256', task_key()), strtolower($auth))) fail('Bad key.', 403);
+    $tech = phone_digits($_POST['tech'] ?? ''); $cust = phone_digits($_POST['cust'] ?? '');
+    if (!preg_match('~^[6-9]\d{9}$~', $tech) || !preg_match('~^[6-9]\d{9}$~', $cust) || $tech === $cust) fail('Send the technician and the customer mobile, 10 digits each.');
+    $d = mask_data();
+    $d['pairs'] = array_values(array_filter($d['pairs'], fn($p) => !(($p['tech'] ?? '') === $tech && ($p['cust'] ?? '') === $cust) && (int)($p['at'] ?? 0) > time() - 30 * 86400));
+    if (empty($_POST['remove'])) $d['pairs'][] = ['id' => bin2hex(random_bytes(6)), 'tech' => $tech, 'cust' => $cust, 'note' => clean_line($_POST['note'] ?? '', 80), 'at' => time(), 'by' => 'taskmanager'];
+    $d['pairs'] = array_slice($d['pairs'], -500);
+    write_json('mask.json', $d);
+    out(['ok' => true, 'on' => (bool)$d['on'], 'call' => OUT_FROM]);
+}
 // Vobiz reports how the connected call ended (answered, busy, no answer).
 if ($action === 'mask_done') {
     $s = settings();
