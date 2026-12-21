@@ -16,7 +16,7 @@ function fail(string $msg, int $code = 400): void { out(['error' => $msg], $code
 
 // Anything that changes data must be a POST sent by this page (custom header blocks cross-site forms).
 $writes = ['setup', 'login', 'logout', 'save_settings', 'call_start', 'call_turn', 'call_text', 'call_end', 'call_flag',
-    'training_save', 'correction_save', 'correction_ignore', 'live_token', 'phone_save', 'phone_newkey', 'train_save', 'product_save', 'product_remove', 'product_notes', 'gps_save', 'rec_token', 'areas_key', 'out_auth', 'out_test', 'mask_save', 'mask_add', 'mask_remove', 'areas_save', 'area_tech_add', 'area_tech_remove'];
+    'training_save', 'correction_save', 'correction_ignore', 'live_token', 'phone_save', 'phone_newkey', 'train_save', 'product_save', 'product_remove', 'product_notes', 'gps_save', 'rec_token', 'areas_key', 'out_auth', 'out_test', 'mask_save', 'mask_add', 'mask_remove', 'mask_care', 'mask_ext', 'areas_save', 'area_tech_add', 'area_tech_remove'];
 if (in_array($action, $writes, true)) {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || ($_SERVER['HTTP_X_IVR'] ?? '') !== '1') fail('Bad request.', 400);
 }
@@ -83,12 +83,54 @@ if ($action === 'mask_find') {
     $m = $any ? mask_find($from) : null;
     if (!$m) out(['to' => '', 'any' => $any]);
     $id = bin2hex(random_bytes(6));
-    $d['log'][] = ['id' => $id, 'at' => time(), 'who' => $m['who'], 'from' => $from, 'to' => $m['to'], 'note' => (string)($m['pair']['note'] ?? ''), 'status' => 'connecting'];
+    // A customer who calls back reaches Customer Care first (when a care number is saved). Customer Care presses 0 to
+    // pass the call to this customer's technician, or 1 to 9 for another technician.
+    $care = $m['who'] === 'customer' && preg_match('~^[6-9]\d{9}$~', (string)$d['care']) && $d['care'] !== $from;
+    $d['log'][] = ['id' => $id, 'at' => time(), 'who' => $m['who'], 'from' => $from, 'to' => $care ? (string)$d['care'] : $m['to'], 'note' => (string)($m['pair']['note'] ?? ''),
+        'status' => 'connecting', 'care' => $care ? 1 : 0, 'tech' => $m['who'] === 'customer' ? $m['to'] : '', 'call' => clean_line((string)($_POST['call'] ?? ''), 80)];
     $d['log'] = array_slice($d['log'], -200);
     write_json('mask.json', $d);
-    out(['to' => '+91' . $m['to'], 'caller_id' => OUT_FROM, 'any' => true, 'id' => $id, 'who' => $m['who'],
-        'done' => 'https://' . ($_SERVER['HTTP_HOST'] ?? 'someswara.com') . strtok((string)($_SERVER['REQUEST_URI'] ?? '/ivr/api.php'), '?') . '?action=mask_done&id=' . $id . '&key=' . $s['phone_key'],
-        'rec' => 'https://' . ($_SERVER['HTTP_HOST'] ?? 'someswara.com') . strtok((string)($_SERVER['REQUEST_URI'] ?? '/ivr/api.php'), '?') . '?action=mask_rec&id=' . $id . '&key=' . $s['phone_key']]);
+    $pay = ['to' => '+91' . ($care ? $d['care'] : $m['to']), 'caller_id' => OUT_FROM, 'any' => true, 'id' => $id, 'who' => $m['who'], 'done' => mask_url('mask_done', $id), 'rec' => mask_url('mask_rec', $id)];
+    if ($care) $pay += ['care' => true, 'keys' => implode(',', array_merge(['0'], array_map('strval', array_keys($d['exts'])))), 'cb' => mask_url('mask_key', $id)];
+    out($pay);
+}
+// Customer Care pressed a key during the call. 0 = this customer's own technician, 1 to 9 = the technician with that
+// number. The customer's side of the call is moved to that technician, and Customer Care's side is ended.
+if ($action === 'mask_key') {
+    $s = settings();
+    if (empty($s['phone_key']) || !hash_equals((string)$s['phone_key'], (string)($_GET['key'] ?? ''))) fail('Bad key.', 403);
+    $in = array_change_key_case($_POST + $_GET, CASE_LOWER);
+    $digit = preg_replace('~\D~', '', (string)($in['dialdigitsmatch'] ?? ''));
+    if ($digit === '' || (($in['dialdigitspressedby'] ?? 'bleg') !== 'bleg')) out(['ok' => true]);   // other call events: nothing to do
+    $id = preg_replace('~[^a-f0-9]~', '', (string)($_GET['id'] ?? ''));
+    $d = mask_data(); $entry = null;
+    foreach ($d['log'] as $l) if (($l['id'] ?? '') === $id) $entry = $l;
+    if (!$entry || empty($entry['care']) || !empty($entry['fwd'])) out(['ok' => false]);
+    $to = $digit === '0' ? (string)($entry['tech'] ?? '') : (string)(($d['exts'][$digit] ?? [])['phone'] ?? '');
+    if (!preg_match('~^[6-9]\d{9}$~', $to)) out(['ok' => false, 'why' => 'no technician on that key']);
+    $aleg = clean_line((string)($in['dialaleguuid'] ?? ($in['calluuid'] ?? ($entry['call'] ?? ''))), 80);
+    if ($aleg === '') $aleg = (string)($entry['call'] ?? '');
+    $code = $aleg !== '' ? vobiz_api('POST', '/Call/' . rawurlencode($aleg) . '/', ['legs' => 'aleg', 'aleg_url' => mask_url('mask_fwd', $id, '&n=' . $digit), 'aleg_method' => 'POST']) : 0;
+    $ok = $code >= 200 && $code < 300;
+    if ($ok && !empty($in['dialbleguuid'])) vobiz_api('DELETE', '/Call/' . rawurlencode(clean_line((string)$in['dialbleguuid'], 80)) . '/');   // Customer Care's side is done
+    $d = mask_data();
+    foreach ($d['log'] as &$l) if (($l['id'] ?? '') === $id) { if ($ok) { $l['fwd'] = $digit; $l['to2'] = $to; $l['status'] = 'forwarded'; } else $l['status'] = 'forward failed (' . $code . ')'; }
+    unset($l);
+    write_json('mask.json', $d);
+    out(['ok' => $ok]);
+}
+// The customer's side of a forwarded call asks what to do next: ring the technician Customer Care chose.
+if ($action === 'mask_fwd') {
+    $s = settings();
+    if (empty($s['phone_key']) || !hash_equals((string)$s['phone_key'], (string)($_GET['key'] ?? ''))) fail('Bad key.', 403);
+    $id = preg_replace('~[^a-f0-9]~', '', (string)($_GET['id'] ?? ''));
+    $to = '';
+    foreach (mask_data()['log'] as $l) if (($l['id'] ?? '') === $id) $to = (string)($l['to2'] ?? '');
+    header('Content-Type: application/xml');
+    $x = fn(string $v) => htmlspecialchars($v, ENT_QUOTES | ENT_XML1);
+    echo '<?xml version="1.0" encoding="UTF-8"?><Response>' . (preg_match('~^[6-9]\d{9}$~', $to)
+        ? '<Dial callerId="' . $x(OUT_FROM) . '" timeout="40" timeLimit="1800" action="' . $x(mask_url('mask_done', $id, '&fwd=1')) . '" method="POST"><Number>+91' . $to . '</Number></Dial>' : '') . '<Hangup/></Response>';
+    exit;
 }
 // Vobiz reports that the recording of a masked call is ready. The file is copied here, next to the dashboard's own
 // data, so it plays only for the logged-in owner; it is removed after 30 days.
@@ -142,7 +184,7 @@ if ($action === 'mask_done') {
     $st = '';
     foreach ($_POST + $_GET as $k => $v) if (strtolower((string)$k) === 'dialstatus') $st = clean_line((string)$v, 20);
     $d = mask_data();
-    foreach ($d['log'] as &$l) if (($l['id'] ?? '') === (string)($_GET['id'] ?? '')) $l['status'] = $st !== '' ? $st : 'ended';
+    foreach ($d['log'] as &$l) if (($l['id'] ?? '') === (string)($_GET['id'] ?? '')) { if (!empty($_GET['fwd'])) $l['status2'] = $st !== '' ? $st : 'ended'; elseif (empty($l['fwd'])) $l['status'] = $st !== '' ? $st : 'ended'; }
     unset($l);
     write_json('mask.json', $d);
     header('Content-Type: application/xml');
@@ -738,6 +780,22 @@ case 'mask_add': {
     $d = mask_data();
     if (count($d['pairs']) >= 200) fail('Remove some old pairs first.');
     $d['pairs'][] = ['id' => bin2hex(random_bytes(6)), 'tech' => $tech, 'cust' => $cust, 'note' => clean_line($_POST['note'] ?? '', 80), 'at' => time()];
+    write_json('mask.json', $d);
+    out(mask_view());
+}
+case 'mask_care': {   // Customer Care mobile: customers who call back reach it first. Empty = customers go straight to their technician.
+    $c = trim((string)($_POST['care'] ?? '')); $n = phone_digits($c);
+    if ($c !== '' && !preg_match('~^[6-9]\d{9}$~', $n)) fail('Enter the Customer Care mobile, 10 digits.');
+    $d = mask_data(); $d['care'] = $c === '' ? '' : $n;
+    write_json('mask.json', $d);
+    out(mask_view());
+}
+case 'mask_ext': {   // a technician's forwarding number (1 to 9). An empty mobile removes it.
+    $n = (int)($_POST['n'] ?? 0); $ph = trim((string)($_POST['phone'] ?? '')); $p10 = phone_digits($ph);
+    if ($n < 1 || $n > 9) fail('Choose a number from 1 to 9.');
+    if ($ph !== '' && !preg_match('~^[6-9]\d{9}$~', $p10)) fail('Enter the technician mobile, 10 digits.');
+    $d = mask_data();
+    if ($ph === '') unset($d['exts'][(string)$n]); else $d['exts'][(string)$n] = ['phone' => $p10, 'name' => clean_line($_POST['name'] ?? '', 60)];
     write_json('mask.json', $d);
     out(mask_view());
 }

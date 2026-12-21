@@ -472,7 +472,8 @@ function phone_view(array $s): array {
 // Pairs live in mask.json: this is the test version, with pairs typed on the Masked calls page.
 function mask_data(): array {
     $d = read_json('mask.json');
-    $d += ['on' => false, 'pairs' => [], 'log' => []];
+    $d += ['on' => false, 'pairs' => [], 'log' => [], 'care' => '', 'exts' => []];
+    $d['exts'] = array_filter((array)$d['exts'], 'is_array');   // forwarding numbers 1 to 9: each a technician's mobile and name
     $d['pairs'] = array_values(array_filter((array)$d['pairs'], 'is_array'));
     $d['log'] = array_values(array_filter((array)$d['log'], 'is_array'));
     return $d;
@@ -487,12 +488,29 @@ function mask_find(string $from): ?array {
     }
     return null;
 }
+// One request to the Vobiz API (transfer a call, end a call). Returns the HTTP code.
+function vobiz_api(string $method, string $path, ?array $body = null): int {
+    [$id, $tok] = vobiz_auth();
+    if ($id === '' || $tok === '') return 0;
+    $ch = curl_init(OUT_API . rawurlencode($id) . $path);
+    curl_setopt_array($ch, [CURLOPT_CUSTOMREQUEST => $method, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 12,
+        CURLOPT_HTTPHEADER => ["X-Auth-ID: $id", "X-Auth-Token: $tok", 'Content-Type: application/json', 'Accept: application/json']]);
+    if ($body !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($body));
+    curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+    return $code;
+}
+// The dashboard's own address for a masked-call step, as Vobiz must call it.
+function mask_url(string $action, string $id, string $more = ''): string {
+    return 'https://' . ($_SERVER['HTTP_HOST'] ?? 'someswara.com') . strtok((string)($_SERVER['REQUEST_URI'] ?? '/ivr/api.php'), '?') . '?action=' . $action . '&id=' . $id . '&key=' . (settings()['phone_key'] ?? '') . $more;
+}
 function mask_view(): array {
     $d = mask_data();
     $hide = fn(string $n) => $n === '' ? '' : substr($n, 0, 2) . '••••••' . substr($n, -2);
-    return ['on' => (bool)$d['on'], 'from' => OUT_FROM, 'pairs' => $d['pairs'],
+    $exts = []; foreach ($d['exts'] as $n => $e) $exts[] = ['n' => (int)$n, 'phone' => (string)($e['phone'] ?? ''), 'name' => (string)($e['name'] ?? '')];
+    usort($exts, fn($a, $b) => $a['n'] <=> $b['n']);
+    return ['on' => (bool)$d['on'], 'from' => OUT_FROM, 'pairs' => $d['pairs'], 'care' => (string)$d['care'], 'exts' => $exts,
         'log' => array_map(fn($l) => ['id' => (string)($l['id'] ?? ''), 'rec' => (int)($l['rec'] ?? 0), 'secs' => (int)($l['secs'] ?? 0), 'at' => (int)($l['at'] ?? 0), 'who' => (string)($l['who'] ?? ''), 'from' => $hide((string)($l['from'] ?? '')), 'to' => $hide((string)($l['to'] ?? '')),
-            'note' => (string)($l['note'] ?? ''), 'status' => (string)($l['status'] ?? '')], array_slice(array_reverse($d['log']), 0, 30))];
+            'note' => (string)($l['note'] ?? ''), 'status' => (string)($l['status'] ?? ''), 'care' => !empty($l['care']), 'fwd' => (string)($l['fwd'] ?? ''), 'to2' => $hide((string)($l['to2'] ?? '')), 'status2' => (string)($l['status2'] ?? '')], array_slice(array_reverse($d['log']), 0, 30))];
 }
 
 // ---------- business profiles ----------
@@ -1331,7 +1349,7 @@ function gps_result_text(array $r, string $why = '', bool $ver = false): string 
 
 // ---------- after a phone call ----------
 // TaskManager entry point that creates one unassigned task (ai-call-task.php in the TaskManager project).
-const LIVE_VERSION = 45;   // must match VERSION in live/server.js; the dashboard warns when the VPS runs an older copy
+const LIVE_VERSION = 46;   // must match VERSION in live/server.js; the dashboard warns when the VPS runs an older copy
 const REC_URL = 'https://call.someswara.com/rec';   // where the call server serves a recording, with a short-lived pass
 const TASK_URL = 'https://salmon-goldfish-110661.hostingersite.com/ai-call-task.php';
 

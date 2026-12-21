@@ -16,7 +16,7 @@ const { WebSocketServer, WebSocket } = require('ws');
 
 // Goes up by one whenever this file changes. The dashboard compares it with LIVE_VERSION in lib.php and tells the
 // owner when the copy running on the VPS is older than the website, so a forgotten installer run is noticed.
-const VERSION = 45;
+const VERSION = 46;
 const PORT = +(process.env.PORT || 8790);
 const IVR_API = process.env.IVR_API || 'https://someswara.com/ivr/api.php';
 const S_HTTP = process.env.SARVAM_HTTP || 'https://api.sarvam.ai';
@@ -1207,13 +1207,42 @@ const xmlSafe = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').re
 // the dashboard is asked whether the caller is one of a pair; if so Vobiz is told to connect the two, showing the Vobiz
 // number to the one being called. While the dashboard says there are no pairs at all, it is not asked for a minute.
 let maskQuietUntil = 0;
-async function maskFor(key, from) {
+async function maskFor(key, from, call) {
   if (Date.now() < maskQuietUntil || !from) return null;
   try {
-    const m = await ivr('mask_find', { key, from }, 2500);
+    const m = await ivr('mask_find', { key, from, call: call || '' }, 2500);
     if (!m.any) maskQuietUntil = Date.now() + 60000;
     return m.to ? m : null;
   } catch (e) { log('masked calls: the dashboard could not be asked:', e.message); return null; }
+}
+
+// The instruction that hands a call to her (the AI agent): stream its audio to this server.
+function streamXml(req, q) {
+  const ws = 'wss://' + (req.headers.host || 'call.someswara.com') + '/vobiz?' + new URLSearchParams(q);
+  return '<?xml version="1.0" encoding="UTF-8"?><Response><Stream bidirectional="true" audioTrack="inbound" keepCallAlive="true" contentType="audio/x-mulaw;rate=8000">'
+    + xmlSafe(ws) + '</Stream><Hangup/></Response>';
+}
+// A customer's call was ringing at Customer Care and that attempt is over. Answered and finished: end the call.
+// Not answered, busy or failed: she (the AI agent) takes the call, so the customer is never left with nothing.
+function vobizCareDone(req, res, url) {
+  let body = '';
+  req.on('data', (c) => { if (body.length < 10000) body += c; });
+  req.on('end', () => {
+    const key = url.searchParams.get('key') || '';
+    if (!/^[a-f0-9]{32}$/.test(key)) { res.writeHead(404); res.end(); return; }
+    let form = new URLSearchParams(body);
+    try { if (body.trim().startsWith('{')) form = new URLSearchParams(Object.entries(JSON.parse(body)).map(([k, v]) => [k, String(v)])); } catch (e) { /* not JSON */ }
+    let status = '';
+    for (const src of [form, url.searchParams]) for (const [k, v] of src) if (k.toLowerCase() === 'dialstatus') status = String(v).toLowerCase();
+    const q = { key, from: url.searchParams.get('from') || '', to: url.searchParams.get('to') || '', call: url.searchParams.get('call') || '', out: '' };
+    const done = url.searchParams.get('done') || '';
+    if (/^https:\/\//.test(done)) fetch(done, { method: 'POST', body: new URLSearchParams({ DialStatus: status || 'ended' }), signal: AbortSignal.timeout(8000) }).catch(() => {});
+    res.writeHead(200, { 'Content-Type': 'application/xml' });
+    if (status === 'completed' || status === '') { res.end('<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>'); return; }
+    log('Customer Care did not take the call (' + status + ') - she answers it');
+    if (q.call) { vobizPending.set(q.call, { from: q.from, to: q.to }); setTimeout(() => vobizPending.delete(q.call), 60000); }
+    res.end(streamXml(req, q));
+  });
 }
 
 function vobizAnswer(req, res, url) {
@@ -1234,21 +1263,27 @@ function vobizAnswer(req, res, url) {
       vobizPending.set(call, { from, to });
       setTimeout(() => vobizPending.delete(call), 60000);
     }
-    const mask = out ? null : await maskFor(key, from);
+    const mask = out ? null : await maskFor(key, from, call);
     if (mask) {
-      log('Masked call: connecting a', mask.who || 'caller', 'to the other side through', mask.caller_id);
+      log('Masked call: connecting a', mask.who || 'caller', 'to', mask.care ? 'Customer Care' : 'the other side', 'through', mask.caller_id);
       res.writeHead(200, { 'Content-Type': 'application/xml' });
       // Record first, so the whole talk between the two is kept; Vobiz tells the dashboard when the file is ready.
       const rec = mask.rec ? '<Record recordSession="true" maxLength="1800" playBeep="false" fileFormat="mp3" redirect="false" callbackUrl="' + xmlSafe(mask.rec) + '" callbackMethod="POST"/>' : '';
+      if (mask.care) {
+        // A customer calling back rings Customer Care. The keys Customer Care may press to pass the call on are reported
+        // to the dashboard (callbackUrl); when the ringing is over, this server decides what comes next (action).
+        const after = 'https://' + (req.headers.host || 'call.someswara.com') + '/vobiz/care?' + new URLSearchParams({ key, from, to, call, done: mask.done || '' });
+        res.end('<?xml version="1.0" encoding="UTF-8"?><Response>' + rec + '<Dial callerId="' + xmlSafe(mask.caller_id) + '" timeout="25" timeLimit="1800" digitsMatchBLeg="' + xmlSafe(mask.keys || '0')
+          + '" callbackUrl="' + xmlSafe(mask.cb || '') + '" callbackMethod="POST" action="' + xmlSafe(after) + '" method="POST" redirect="true"><Number>' + xmlSafe(mask.to) + '</Number></Dial><Hangup/></Response>');
+        return;
+      }
       res.end('<?xml version="1.0" encoding="UTF-8"?><Response>' + rec + '<Dial callerId="' + xmlSafe(mask.caller_id) + '" timeout="40" timeLimit="1800"'
         + (mask.done ? ' action="' + xmlSafe(mask.done) + '" method="POST"' : '') + '><Number>' + xmlSafe(mask.to) + '</Number></Dial><Hangup/></Response>');
       return;
     }
     log(out ? 'Outgoing call answered by' : 'Vobiz call from', (out ? to : from) || '(no number)', '- telling Vobiz to stream it here');
-    const ws = 'wss://' + (req.headers.host || 'call.someswara.com') + '/vobiz?' + new URLSearchParams({ key, from, to, call, out });
     res.writeHead(200, { 'Content-Type': 'application/xml' });
-    res.end('<?xml version="1.0" encoding="UTF-8"?><Response><Stream bidirectional="true" audioTrack="inbound" keepCallAlive="true" contentType="audio/x-mulaw;rate=8000">'
-      + xmlSafe(ws) + '</Stream><Hangup/></Response>');
+    res.end(streamXml(req, { key, from, to, call, out }));
   });
 }
 
@@ -1310,6 +1345,7 @@ const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   if (url.pathname === '/health') { res.writeHead(200, { 'Content-Type': 'text/plain' }); res.end('ok v' + VERSION); return; }
   if (url.pathname === '/vobiz/answer') return vobizAnswer(req, res, url);
+  if (url.pathname === '/vobiz/care') return vobizCareDone(req, res, url);
   if (url.pathname === '/vobiz/hangup') { req.resume(); res.writeHead(204); res.end(); return; }
   if (url.pathname.startsWith('/rec/')) return void recServe(req, res, url).catch(() => { try { res.writeHead(500); res.end(); } catch (e) { /* already sent */ } });
   res.writeHead(404); res.end();

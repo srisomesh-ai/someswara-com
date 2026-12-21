@@ -406,12 +406,32 @@ textarea{font:inherit;color:var(--text);width:100%;padding:12px;border-radius:8p
       <div class="head"><div><h1>Masked calls</h1><div class="sub">A technician and a customer talk through your number. Neither sees the other's mobile number.</div></div></div>
       <div class="card stack" style="gap:12px">
         <div class="thead" style="flex-wrap:wrap"><h2>1. Masked calls</h2><span class="pill" id="mk-state">Off</span></div>
-        <div class="hint14">Both of them call <b id="mk-from"></b>. A technician who calls is connected to his customer, and a customer who calls is connected to the technician. Each one sees only this number on the phone.</div>
+        <div class="hint14">Both of them call <b id="mk-from"></b>. A technician who calls is connected to his customer. A customer who calls reaches Customer Care (section 2), or the technician directly when no Customer Care mobile is saved. Each one sees only this number on the phone.</div>
         <div class="hint14">Anyone who is not in a pair below still gets the AI agent, as before. This is the test version: you type the pairs here.</div>
         <div class="inline"><button type="button" class="btn-save" id="mk-on">Turn on</button><button type="button" class="btn" id="mk-off">Turn off</button></div>
       </div>
+      <form class="card stack" id="mk-care-form" style="gap:14px">
+        <h2>2. Customer Care</h2>
+        <div class="hint14">When a customer calls back, this mobile rings first, showing your number <b>79658 60846</b>. To pass the call on, Customer Care presses a key while talking: <b>0</b> sends it to that customer's own technician, <b>1 to 9</b> sends it to the technician with that number below. If Customer Care does not pick up, the AI agent answers.</div>
+        <div class="row">
+          <div class="field" style="flex:1 1 220px"><label for="mk-care">Customer Care mobile</label><input id="mk-care" type="tel" inputmode="numeric" maxlength="14" placeholder="10 digits" autocomplete="off"></div>
+        </div>
+        <div class="hint">Leave it empty and save to send customers straight to their technician, as before.</div>
+        <div><button type="submit" class="btn-save">Save</button></div>
+      </form>
+      <form class="card stack" id="mk-ext-form" style="gap:14px">
+        <h2>3. Technician numbers</h2>
+        <div class="hint14">The key Customer Care presses to send a call to a technician.</div>
+        <div class="row">
+          <div class="field" style="flex:0 1 110px"><label for="mk-ext-n">Key</label><select id="mk-ext-n"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option></select></div>
+          <div class="field" style="flex:1 1 180px"><label for="mk-ext-phone">Technician mobile</label><input id="mk-ext-phone" type="tel" inputmode="numeric" maxlength="14" placeholder="10 digits" autocomplete="off"></div>
+          <div class="field" style="flex:2 1 200px"><label for="mk-ext-name">Technician name</label><input id="mk-ext-name" type="text" maxlength="60" autocomplete="off"></div>
+        </div>
+        <div><button type="submit" class="btn-save">Save this key</button></div>
+        <div id="mk-exts" class="stack" style="gap:8px"></div>
+      </form>
       <form class="card stack" id="mk-form" style="gap:14px">
-        <h2>2. Add a pair</h2>
+        <h2>4. Add a pair</h2>
         <div class="row">
           <div class="field" style="flex:1 1 180px"><label for="mk-tech">Technician mobile</label><input id="mk-tech" type="tel" inputmode="numeric" maxlength="14" placeholder="10 digits" autocomplete="off"></div>
           <div class="field" style="flex:1 1 180px"><label for="mk-cust">Customer mobile</label><input id="mk-cust" type="tel" inputmode="numeric" maxlength="14" placeholder="10 digits" autocomplete="off"></div>
@@ -420,11 +440,11 @@ textarea{font:inherit;color:var(--text);width:100%;padding:12px;border-radius:8p
         <div><button type="submit" class="btn-save">Add pair</button></div>
       </form>
       <div class="card stack" style="gap:12px">
-        <h2>3. Pairs</h2>
+        <h2>5. Pairs</h2>
         <div id="mk-pairs" class="stack" style="gap:8px"></div>
       </div>
       <div class="card stack" style="gap:12px">
-        <h2>4. Latest masked calls</h2>
+        <h2>6. Latest masked calls</h2>
         <div class="hint">Both voices are recorded. A recording appears here a minute or two after the call ends and is kept for 30 days.</div>
         <div id="mk-log" class="stack" style="gap:6px"></div>
       </div>
@@ -1305,6 +1325,15 @@ const mkNum = (n) => String(n).replace(/^(\d{5})(\d{5})$/, '$1 $2');
 function renderMask(d) {
   $('mk-from').textContent = d.from.replace(/^\+91(\d{5})(\d{5})$/, '+91 $1 $2');
   $('mk-state').textContent = d.on ? 'On' : 'Off'; $('mk-state').className = 'pill' + (d.on ? ' good' : '');
+  if (document.activeElement !== $('mk-care')) $('mk-care').value = d.care ? mkNum(d.care) : '';
+  const ex = $('mk-exts'); ex.textContent = '';
+  for (const e of d.exts) {
+    const row = document.createElement('div'); row.className = 'thead'; row.style.cssText = 'flex-wrap:wrap;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)';
+    const t = document.createElement('div'); t.textContent = 'Key ' + e.n + '  →  ' + (e.name ? e.name + '  ·  ' : '') + mkNum(e.phone);
+    const x = document.createElement('button'); x.type = 'button'; x.className = 'btn'; x.textContent = 'Remove';
+    x.addEventListener('click', async () => { try { renderMask(await api('mask_ext', { n: e.n, phone: '' })); } catch (err) { toast(err.message); } });
+    row.append(t, x); ex.appendChild(row);
+  }
   const box = $('mk-pairs'); box.textContent = '';
   if (!d.pairs.length) { const e = document.createElement('div'); e.className = 'hint14'; e.textContent = 'No pairs yet.'; box.appendChild(e); }
   for (const p of d.pairs.slice().reverse()) {
@@ -1319,7 +1348,8 @@ function renderMask(d) {
   const said = { connecting: 'connecting', completed: 'talked', busy: 'busy', 'no-answer': 'not answered', timeout: 'not answered', failed: 'could not connect', cancel: 'caller cut the call', ended: 'ended' };
   for (const l of d.log) {
     const e = document.createElement('div'); e.className = 'hint14';
-    e.textContent = new Date(l.at * 1000).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + ': ' + l.who + ' ' + l.from + ' called, connected to ' + l.to + ' (' + (said[l.status] || l.status) + ')' + (l.note ? ' · ' + l.note : '');
+    e.textContent = new Date(l.at * 1000).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + ': ' + l.who + ' ' + l.from + ' called, ' + (l.care ? 'rang Customer Care' : 'connected to ' + l.to)
+      + ' (' + (l.fwd !== '' ? 'Customer Care pressed ' + l.fwd + ', sent to technician ' + l.to2 + (l.status2 ? ', ' + (said[l.status2] || l.status2) : '') : (l.care && l.status !== 'completed' && l.status !== 'connecting' && l.status !== 'forwarded' ? 'not picked up, AI agent answered' : (said[l.status] || l.status))) + ')' + (l.note ? ' · ' + l.note : '');
     if (l.rec === 1) {
       const a = document.createElement('audio'); a.controls = true; a.preload = 'none'; a.style.cssText = 'display:block;width:100%;max-width:420px;margin-top:4px';
       a.src = 'api.php?action=mask_audio&id=' + encodeURIComponent(l.id);
@@ -1331,6 +1361,15 @@ function renderMask(d) {
 async function loadMask() { try { renderMask(await api('mask_get')); } catch (err) { toast(err.message); } }
 $('mk-on').addEventListener('click', async () => { try { renderMask(await api('mask_save', { on: 1 })); toast('Masked calls are on.'); } catch (err) { toast(err.message); } });
 $('mk-off').addEventListener('click', async () => { try { renderMask(await api('mask_save', { on: '' })); toast('Masked calls are off.'); } catch (err) { toast(err.message); } });
+$('mk-care-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  try { renderMask(await api('mask_care', { care: $('mk-care').value })); toast($('mk-care').value.trim() ? 'Saved. Customers who call back reach Customer Care first.' : 'Saved. Customers go straight to their technician.'); } catch (err) { toast(err.message); }
+});
+$('mk-ext-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  if (!$('mk-ext-phone').value.trim()) return toast('Enter the technician mobile.');
+  try { renderMask(await api('mask_ext', { n: $('mk-ext-n').value, phone: $('mk-ext-phone').value, name: $('mk-ext-name').value })); $('mk-ext-phone').value = ''; $('mk-ext-name').value = ''; toast('Saved.'); } catch (err) { toast(err.message); }
+});
 $('mk-form').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   try { renderMask(await api('mask_add', { tech: $('mk-tech').value, cust: $('mk-cust').value, note: $('mk-note').value })); $('mk-tech').value = ''; $('mk-cust').value = ''; $('mk-note').value = ''; toast('Pair added.'); }
