@@ -419,7 +419,7 @@ textarea{font:inherit;color:var(--text);width:100%;padding:12px;border-radius:8p
         <div class="hint">Leave it empty and save to send customers straight to their technician, as before.</div>
         <div><button type="submit" class="btn-save">Save</button></div>
         <div class="thead" style="flex-wrap:wrap;margin-top:6px"><b>Welcome note while it rings</b><span class="pill" id="mk-music-state">Off</span></div>
-        <div class="hint14">Off: the customer hears silence until Customer Care picks up. On: the customer hears, in her voice, "Bharat GPS Tracker కి call చేసినందుకు ధన్యవాదాలు. దయచేసి line లో ఉండండి, మిమ్మల్ని customer care కి connect చేస్తున్నాము." If calls stop connecting after you turn it on, turn it off again here; no update is needed.</div>
+        <div class="hint14">Off: the customer hears silence until Customer Care picks up. On: the customer hears, in her voice, "Bharat GPS Tracker కి call చేసినందుకు ధన్యవాదాలు. దయచేసి line లో ఉండండి, మిమ్మల్ని customer care కి connect చేస్తున్నాము." After Customer Care presses a key, the customer hears "మిమ్మల్ని మీ technician కి connect చేస్తున్నాము. దయచేసి line లో ఉండండి." while the technician's phone rings. If calls stop connecting after you turn it on, turn it off again here; no update is needed.</div>
         <div class="inline"><button type="button" class="btn" id="mk-music-on">Turn on</button><button type="button" class="btn" id="mk-music-off">Turn off</button></div>
       </form>
       <form class="card stack" id="mk-ext-form" style="gap:14px">

@@ -99,15 +99,16 @@ if ($action === 'mask_find') {
 if ($action === 'mask_music') {
     $s = settings();
     if (empty($s['phone_key']) || !hash_equals((string)$s['phone_key'], (string)($_GET['key'] ?? ''))) fail('Bad key.', 403);
-    $hf = mask_hello_file();
-    $u = $hf ? htmlspecialchars(mask_url('mask_hello', 'x', '&f=welcome.' . $hf['ext']), ENT_QUOTES | ENT_XML1) : '';
+    $w = ($_GET['w'] ?? '') === 'tech' ? 'tech' : '';
+    $hf = mask_hello_file(false, $w);
+    $u = $hf ? htmlspecialchars(mask_url('mask_hello', 'x', '&w=' . $w . '&f=welcome.' . $hf['ext']), ENT_QUOTES | ENT_XML1) : '';
     header('Content-Type: application/xml');
     echo '<?xml version="1.0" encoding="UTF-8"?><Response>' . ($u !== '' ? str_repeat('<Play>' . $u . '</Play>', 3) : '') . '</Response>';
     exit;
 }
 // The welcome note a customer hears while Customer Care rings. Only a sound file; nothing private in it.
 if ($action === 'mask_hello') {
-    $f = mask_hello_file();
+    $f = mask_hello_file(false, ($_GET['w'] ?? '') === 'tech' ? 'tech' : '');
     if (!$f) fail('Not here.', 404);
     header('Content-Type: ' . $f['mime']);
     header('Content-Length: ' . filesize($f['path']));
@@ -132,6 +133,7 @@ if ($action === 'mask_key') {
     // How the call is passed on: the technician is noted on the call first, then Customer Care's side is ended. Vobiz
     // then asks what to do with the customer (see mask_done) and is told to ring the technician. Ending Customer Care's
     // side after a transfer made Vobiz hang up the customer as well, on a live call.
+    if (!empty($d['music'])) mask_hello_file(true, 'tech');   // made once, the first time it is needed
     $bleg = clean_line((string)($in['dialbleguuid'] ?? ''), 80);
     $mark = function (bool $ok, int $code, bool $dialed) use ($id, $digit, $to) {
         $d = mask_data();
@@ -162,8 +164,9 @@ if ($action === 'mask_fwd') {
     foreach (mask_data()['log'] as $l) if (($l['id'] ?? '') === $id) $to = (string)($l['to2'] ?? '');
     header('Content-Type: application/xml');
     $x = fn(string $v) => htmlspecialchars($v, ENT_QUOTES | ENT_XML1);
+    $fmusic = fn(string $i) => (!empty(mask_data()['music']) && mask_hello_file(false, 'tech')) ? ' dialMusic="' . $x(mask_url('mask_music', $i, '&w=tech')) . '"' : '';   // "connecting you to your technician", while the technician's phone rings
     echo '<?xml version="1.0" encoding="UTF-8"?><Response>' . (preg_match('~^[6-9]\d{9}$~', $to)
-        ? '<Dial callerId="' . $x(OUT_FROM) . '" timeout="40" timeLimit="1800" action="' . $x(mask_url('mask_done', $id, '&fwd=1')) . '" method="POST"><Number>+91' . $to . '</Number></Dial>' : '') . '<Hangup/></Response>';
+        ? '<Dial callerId="' . $x(OUT_FROM) . '" timeout="40" timeLimit="1800"' . $fmusic($id) . ' action="' . $x(mask_url('mask_done', $id, '&fwd=1')) . '" method="POST"><Number>+91' . $to . '</Number></Dial>' : '') . '<Hangup/></Response>';
     exit;
 }
 // Vobiz reports that the recording of a masked call is ready. The file is copied here, next to the dashboard's own
@@ -230,7 +233,8 @@ if ($action === 'mask_done') {
     write_json('mask.json', $d);
     header('Content-Type: application/xml');
     $x = fn(string $v) => htmlspecialchars($v, ENT_QUOTES | ENT_XML1);
-    echo '<?xml version="1.0" encoding="UTF-8"?><Response>' . ($next !== '' ? '<Dial callerId="' . $x(OUT_FROM) . '" timeout="40" timeLimit="1800" action="' . $x(mask_url('mask_done', (string)preg_replace('~[^a-f0-9]~', '', (string)$_GET['id']), '&fwd=1')) . '" method="POST"><Number>+91' . $next . '</Number></Dial>' : '') . '<Hangup/></Response>';
+    $fmusic = fn(string $i) => (!empty(mask_data()['music']) && mask_hello_file(false, 'tech')) ? ' dialMusic="' . $x(mask_url('mask_music', $i, '&w=tech')) . '"' : '';   // "connecting you to your technician", while the technician's phone rings
+    echo '<?xml version="1.0" encoding="UTF-8"?><Response>' . ($next !== '' ? '<Dial callerId="' . $x(OUT_FROM) . '" timeout="40" timeLimit="1800"' . $fmusic((string)preg_replace('~[^a-f0-9]~', '', (string)$_GET['id'])) . ' action="' . $x(mask_url('mask_done', (string)preg_replace('~[^a-f0-9]~', '', (string)$_GET['id']), '&fwd=1')) . '" method="POST"><Number>+91' . $next . '</Number></Dial>' : '') . '<Hangup/></Response>';
     exit;
 }
 
@@ -835,6 +839,7 @@ case 'mask_care': {   // Customer Care mobile: customers who call back reach it 
 case 'mask_music_save': {   // welcome note for the caller while Customer Care rings: on or off
     $on = !empty($_POST['on']);
     if ($on && !mask_hello_file(true)) fail('The welcome note could not be made just now. Check the Sarvam key and try again.');
+    if ($on) mask_hello_file(true, 'tech');
     $d = mask_data(); $d['music'] = $on;
     write_json('mask.json', $d);
     out(mask_view());
