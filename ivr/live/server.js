@@ -16,7 +16,7 @@ const { WebSocketServer, WebSocket } = require('ws');
 
 // Goes up by one whenever this file changes. The dashboard compares it with LIVE_VERSION in lib.php and tells the
 // owner when the copy running on the VPS is older than the website, so a forgotten installer run is noticed.
-const VERSION = 49;
+const VERSION = 50;
 const PORT = +(process.env.PORT || 8790);
 const IVR_API = process.env.IVR_API || 'https://someswara.com/ivr/api.php';
 const S_HTTP = process.env.SARVAM_HTTP || 'https://api.sarvam.ai';
@@ -1227,7 +1227,7 @@ function streamXml(req, q) {
 function vobizCareDone(req, res, url) {
   let body = '';
   req.on('data', (c) => { if (body.length < 10000) body += c; });
-  req.on('end', () => {
+  req.on('end', async () => {
     const key = url.searchParams.get('key') || '';
     if (!/^[a-f0-9]{32}$/.test(key)) { res.writeHead(404); res.end(); return; }
     let form = new URLSearchParams(body);
@@ -1236,8 +1236,14 @@ function vobizCareDone(req, res, url) {
     for (const src of [form, url.searchParams]) for (const [k, v] of src) { if (k.toLowerCase() === 'dialstatus') status = String(v).toLowerCase(); if (k.toLowerCase() === 'dialbleguuid') bleg = String(v); }
     const q = { key, from: url.searchParams.get('from') || '', to: url.searchParams.get('to') || '', call: url.searchParams.get('call') || '', out: '' };
     const done = url.searchParams.get('done') || '';
-    if (/^https:\/\//.test(done)) fetch(done, { method: 'POST', body: new URLSearchParams({ DialStatus: status || 'ended', DialBLegUUID: bleg }), signal: AbortSignal.timeout(8000) }).catch(() => {});   // the dashboard also stops Customer Care's phone ringing
+    // The dashboard notes how the call ended, stops Customer Care's phone if it is still ringing, and, when Customer Care
+    // pressed a key, answers with the instruction that rings the technician: that answer is passed on to Vobiz.
+    let next = '';
+    if (/^https:\/\//.test(done)) {
+      try { const r = await fetch(done, { method: 'POST', body: new URLSearchParams({ DialStatus: status || 'ended', DialBLegUUID: bleg }), signal: AbortSignal.timeout(6000) }); next = await r.text(); } catch (e) { log('masked calls: the dashboard did not answer at the end of the Customer Care call:', e.message); }
+    }
     res.writeHead(200, { 'Content-Type': 'application/xml' });
+    if (/<Dial[ >]/.test(next)) { log('Masked call: Customer Care pressed a key - connecting the customer to the technician'); res.end(next); return; }
     if (status === 'completed' || status === '') { res.end('<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>'); return; }
     log('Customer Care did not take the call (' + status + ') - she answers it');
     if (q.call) { vobizPending.set(q.call, { from: q.from, to: q.to }); setTimeout(() => vobizPending.delete(q.call), 60000); }

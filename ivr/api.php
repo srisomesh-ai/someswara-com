@@ -129,15 +129,28 @@ if ($action === 'mask_key') {
     if (!$entry || empty($entry['care']) || (string)($entry['fwd'] ?? '') !== '') out(['ok' => false]);   // already passed on: a second key does nothing
     $to = $digit === '0' ? (string)($entry['tech'] ?? '') : (string)(($d['exts'][$digit] ?? [])['phone'] ?? '');
     if (!preg_match('~^[6-9]\d{9}$~', $to)) out(['ok' => false, 'why' => 'no technician on that key']);
-    $aleg = clean_line((string)($in['dialaleguuid'] ?? ($in['calluuid'] ?? ($entry['call'] ?? ''))), 80);
-    if ($aleg === '') $aleg = (string)($entry['call'] ?? '');
-    $code = $aleg !== '' ? vobiz_api('POST', '/Call/' . rawurlencode($aleg) . '/', ['legs' => 'aleg', 'aleg_url' => mask_url('mask_fwd', $id, '&n=' . $digit), 'aleg_method' => 'POST']) : 0;
-    $ok = $code >= 200 && $code < 300;
-    if ($ok && !empty($in['dialbleguuid'])) vobiz_api('DELETE', '/Call/' . rawurlencode(clean_line((string)$in['dialbleguuid'], 80)) . '/');   // Customer Care's side is done
-    $d = mask_data();
-    foreach ($d['log'] as &$l) if (($l['id'] ?? '') === $id) { if ($ok) { $l['fwd'] = $digit; $l['to2'] = $to; $l['status'] = 'forwarded'; } else $l['status'] = 'forward failed (' . $code . ')'; }
-    unset($l);
-    write_json('mask.json', $d);
+    // How the call is passed on: the technician is noted on the call first, then Customer Care's side is ended. Vobiz
+    // then asks what to do with the customer (see mask_done) and is told to ring the technician. Ending Customer Care's
+    // side after a transfer made Vobiz hang up the customer as well, on a live call.
+    $bleg = clean_line((string)($in['dialbleguuid'] ?? ''), 80);
+    $mark = function (bool $ok, int $code, bool $dialed) use ($id, $digit, $to) {
+        $d = mask_data();
+        foreach ($d['log'] as &$l) if (($l['id'] ?? '') === $id) { if ($ok) { $l['fwd'] = $digit; $l['to2'] = $to; $l['status'] = 'forwarded'; if ($dialed) $l['fwd_dialed'] = 1; } else { unset($l['fwd'], $l['to2']); $l['status'] = 'forward failed (' . $code . ')'; } }
+        unset($l);
+        write_json('mask.json', $d);
+    };
+    if ($bleg !== '') {
+        $mark(true, 0, false);
+        $code = vobiz_api('DELETE', '/Call/' . rawurlencode($bleg) . '/');
+        $ok = $code >= 200 && $code < 300;
+        if (!$ok) $mark(false, $code, false);
+    } else {   // Vobiz did not say which side Customer Care is: move the customer's side directly
+        $aleg = clean_line((string)($in['dialaleguuid'] ?? ($in['calluuid'] ?? ($entry['call'] ?? ''))), 80);
+        if ($aleg === '') $aleg = (string)($entry['call'] ?? '');
+        $code = $aleg !== '' ? vobiz_api('POST', '/Call/' . rawurlencode($aleg) . '/', ['legs' => 'aleg', 'aleg_url' => mask_url('mask_fwd', $id, '&n=' . $digit), 'aleg_method' => 'POST']) : 0;
+        $ok = $code >= 200 && $code < 300;
+        $mark($ok, $code, true);
+    }
     out(['ok' => $ok]);
 }
 // The customer's side of a forwarded call asks what to do next: ring the technician Customer Care chose.
@@ -211,9 +224,13 @@ if ($action === 'mask_done') {
     if ($bleg !== '' && $st !== 'completed' && empty($_GET['fwd'])) foreach ($d['log'] as $l0) if (($l0['id'] ?? '') === (string)($_GET['id'] ?? '') && !empty($l0['care'])) vobiz_api('DELETE', '/Call/' . rawurlencode($bleg) . '/');
     foreach ($d['log'] as &$l) if (($l['id'] ?? '') === (string)($_GET['id'] ?? '')) { if (!empty($_GET['fwd'])) $l['status2'] = $st !== '' ? $st : 'ended'; elseif ((string)($l['fwd'] ?? '') === '') $l['status'] = $st !== '' ? $st : 'ended'; }
     unset($l);
+    // Customer Care pressed a key and its side has ended: the customer is now connected to that technician (once).
+    $next = '';
+    if (empty($_GET['fwd'])) { foreach ($d['log'] as &$l) if (($l['id'] ?? '') === (string)($_GET['id'] ?? '') && (string)($l['fwd'] ?? '') !== '' && empty($l['fwd_dialed']) && preg_match('~^[6-9]\d{9}$~', (string)($l['to2'] ?? ''))) { $l['fwd_dialed'] = 1; $next = (string)$l['to2']; } unset($l); }
     write_json('mask.json', $d);
     header('Content-Type: application/xml');
-    echo '<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>';
+    $x = fn(string $v) => htmlspecialchars($v, ENT_QUOTES | ENT_XML1);
+    echo '<?xml version="1.0" encoding="UTF-8"?><Response>' . ($next !== '' ? '<Dial callerId="' . $x(OUT_FROM) . '" timeout="40" timeLimit="1800" action="' . $x(mask_url('mask_done', (string)preg_replace('~[^a-f0-9]~', '', (string)$_GET['id']), '&fwd=1')) . '" method="POST"><Number>+91' . $next . '</Number></Dial>' : '') . '<Hangup/></Response>';
     exit;
 }
 
