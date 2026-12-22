@@ -92,6 +92,8 @@ if ($action === 'mask_find') {
     write_json('mask.json', $d);
     $pay = ['to' => '+91' . ($care ? $d['care'] : $m['to']), 'caller_id' => OUT_FROM, 'any' => true, 'id' => $id, 'who' => $m['who'], 'done' => mask_url('mask_done', $id), 'rec' => mask_url('mask_rec', $id)];
     if ($care && !empty($d['music']) && mask_hello_file()) $pay['music'] = mask_url('mask_music', $id);   // welcome note for the caller while Customer Care rings
+    // A direct call (technician to customer, or customer to technician): the caller hears who is being connected.
+    if (!$care && !empty($d['music'])) { $w = $m['who'] === 'customer' ? 'tech' : 'cust'; if (mask_hello_file(true, $w)) $pay['music'] = mask_url('mask_music', $id, '&w=' . $w); }
     if ($care) $pay += ['care' => true, 'keys' => implode(',', array_merge(['0'], array_map('strval', array_keys($d['exts'])))), 'cb' => mask_url('mask_key', $id)];
     out($pay);
 }
@@ -99,7 +101,7 @@ if ($action === 'mask_find') {
 if ($action === 'mask_music') {
     $s = settings();
     if (empty($s['phone_key']) || !hash_equals((string)$s['phone_key'], (string)($_GET['key'] ?? ''))) fail('Bad key.', 403);
-    $w = ($_GET['w'] ?? '') === 'tech' ? 'tech' : '';
+    $w = in_array($_GET['w'] ?? '', ['tech', 'cust'], true) ? (string)$_GET['w'] : '';
     $hf = mask_hello_file(false, $w);
     $u = $hf ? htmlspecialchars(mask_url('mask_hello', 'x', '&w=' . $w . '&f=welcome.' . $hf['ext']), ENT_QUOTES | ENT_XML1) : '';
     header('Content-Type: application/xml');
@@ -108,7 +110,7 @@ if ($action === 'mask_music') {
 }
 // The welcome note a customer hears while Customer Care rings. Only a sound file; nothing private in it.
 if ($action === 'mask_hello') {
-    $f = mask_hello_file(false, ($_GET['w'] ?? '') === 'tech' ? 'tech' : '');
+    $f = mask_hello_file(false, in_array($_GET['w'] ?? '', ['tech', 'cust'], true) ? (string)$_GET['w'] : '');
     if (!$f) fail('Not here.', 404);
     header('Content-Type: ' . $f['mime']);
     header('Content-Length: ' . filesize($f['path']));
@@ -839,7 +841,7 @@ case 'mask_care': {   // Customer Care mobile: customers who call back reach it 
 case 'mask_music_save': {   // welcome note for the caller while Customer Care rings: on or off
     $on = !empty($_POST['on']);
     if ($on && !mask_hello_file(true)) fail('The welcome note could not be made just now. Check the Sarvam key and try again.');
-    if ($on) mask_hello_file(true, 'tech');
+    if ($on) { mask_hello_file(true, 'tech'); mask_hello_file(true, 'cust'); }
     $d = mask_data(); $d['music'] = $on;
     write_json('mask.json', $d);
     out(mask_view());

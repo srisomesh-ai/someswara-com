@@ -494,8 +494,10 @@ const MASK_HELLO = 'Bharat GPS Tracker కి call చేసినందుక�
 // The welcome note as a sound file, made once with her voice and kept. Null when it could not be made.
 // What the customer hears after Customer Care pressed a key, while the technician's phone rings.
 const MASK_HELLO_TECH = 'మిమ్మల్ని మీ technician కి connect చేస్తున్నాము. దయచేసి line లో ఉండండి.';
+// What a technician hears after tapping Call customer, while the customer's phone rings.
+const MASK_HELLO_CUST = 'మిమ్మల్ని customer కి connect చేస్తున్నాము. దయచేసి line లో ఉండండి.';
 function mask_hello_file(bool $make = false, string $which = ''): ?array {
-    $say = $which === 'tech' ? MASK_HELLO_TECH : MASK_HELLO;
+    $say = $which === 'tech' ? MASK_HELLO_TECH : ($which === 'cust' ? MASK_HELLO_CUST : MASK_HELLO);
     $base = DATA_DIR . '/mask_hello_' . substr(md5($say . '|' . current_voice()), 0, 10);
     foreach (['mp3' => 'audio/mpeg', 'wav' => 'audio/wav'] as $ext => $mime) if (is_file("$base.$ext")) return ['path' => "$base.$ext", 'mime' => $mime, 'ext' => $ext];
     if (!$make || sarvam_key() === '') return null;
@@ -1367,7 +1369,7 @@ function gps_result_text(array $r, string $why = '', bool $ver = false): string 
 
 // ---------- after a phone call ----------
 // TaskManager entry point that creates one unassigned task (ai-call-task.php in the TaskManager project).
-const LIVE_VERSION = 51;   // must match VERSION in live/server.js; the dashboard warns when the VPS runs an older copy
+const LIVE_VERSION = 52;   // must match VERSION in live/server.js; the dashboard warns when the VPS runs an older copy
 const REC_URL = 'https://call.someswara.com/rec';   // where the call server serves a recording, with a short-lived pass
 const TASK_URL = 'https://salmon-goldfish-110661.hostingersite.com/ai-call-task.php';
 
