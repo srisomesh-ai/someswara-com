@@ -194,8 +194,9 @@ if ($action === 'mask_music') {
     $hf = mask_hello_file(false, $w);
     $u = $hf ? htmlspecialchars(mask_url('mask_hello', 'x', '&w=' . $w . '&f=welcome.' . $hf['ext']), ENT_QUOTES | ENT_XML1) : '';
     header('Content-Type: application/xml');
-    // Customer Care ringing: the welcome note, then music, twice. The two short "connecting" notes are only repeated.
-    $music = $w === '' && is_file(__DIR__ . '/hold-bgt.mp3') ? '<Play>' . htmlspecialchars(mask_url('mask_hello', 'x', '&m=1&f=music.mp3'), ENT_QUOTES | ENT_XML1) . '</Play>' : '';
+    // Customer Care ringing, or a technician calling a customer: the note, then music, twice. The note a customer hears
+    // after Customer Care pressed a key is only repeated.
+    $music = $w !== 'tech' && is_file(__DIR__ . '/hold-bgt.mp3') ? '<Play>' . htmlspecialchars(mask_url('mask_hello', 'x', '&m=1&f=music.mp3'), ENT_QUOTES | ENT_XML1) . '</Play>' : '';
     echo '<?xml version="1.0" encoding="UTF-8"?><Response>' . ($u !== '' ? ($music !== '' ? str_repeat('<Play>' . $u . '</Play>' . $music, 2) : str_repeat('<Play>' . $u . '</Play>', 3)) : '') . '</Response>';
     exit;
 }
