@@ -85,7 +85,7 @@ if ($action === 'hsm') {
     $x = fn(string $v) => htmlspecialchars($v, ENT_QUOTES | ENT_XML1);
     $play = function (string $id) use ($x) { $f = hsm_file($id); return $f ? '<Play>' . $x(hsm_url('audio', ['f' => $id, 'n' => 'a.' . $f['ext']])) . '</Play>' : ''; };
     $send = function (string $xml) { header('Content-Type: application/xml'); echo '<?xml version="1.0" encoding="UTF-8"?><Response>' . $xml . '</Response>'; exit; };
-    $lang = isset(HSM_NAMES[$_GET['lang'] ?? '']) ? (string)$_GET['lang'] : '';
+    $lang = isset((HSM_NAMES + HSM_AI_NAMES)[$_GET['lang'] ?? '']) ? (string)$_GET['lang'] : '';
     $who = in_array($_GET['who'] ?? '', ['c', 'p'], true) ? (string)$_GET['who'] : '';
     if ($step === 'music') {   // while the team phone rings: the sentence, then music, twice
         $music = is_file(__DIR__ . '/hold.mp3') ? '<Play>' . $x(hsm_url('audio', ['f' => 'music', 'n' => 'a.mp3'])) . '</Play>' : '';
@@ -115,20 +115,26 @@ if ($action === 'hsm') {
     $digit = empty($_GET['none']) ? substr(preg_replace('~\D~', '', (string)($in['digits'] ?? '')), 0, 1) : '';
     $langs = ''; foreach (['te', 'hi', 'en', 'ta', 'ml', 'kn', 'mr', 'bn', 'other'] as $l0) $langs .= $play('lang_' . $l0);
     $askLang = fn(int $t) => str_replace('executionTimeout="8"', 'executionTimeout="30"', $ask('2', ['try' => $t], ($t === 1 ? $play('welcome') : '') . $langs));   // nine choices take longer to hear
-    $askWho = fn(string $l, int $t) => $ask('3', ['lang' => $l, 'try' => $t], $play('who_' . $l));
-    $connect = function (string $l, string $w) use ($x, $send, $note, &$keep) {
+    $askWho = fn(string $l, int $t) => $ask('3', ['lang' => $l, 'try' => $t], $play('who_' . ($l === 'other' ? 'en' : $l)));
+    // Hands the call to her, with what the caller chose: language (none for "other": she follows their speech) and customer or provider.
+    $careUrl = fn(array $more = []) => dirname(VOBIZ_URL) . '/care?' . http_build_query(['key' => (string)hs()['phone_key'], 'from' => $keep['from'], 'to' => $keep['to'], 'call' => $keep['call']] + $more);
+    $toHer = function (string $l, string $w) use ($x, $send, $note, $careUrl) {
+        $note(['lang' => $l, 'who' => $w, 'status' => 'she answered']);
+        $send('<Redirect method="POST">' . $x($careUrl(['hl' => $l === 'other' ? '' : $l, 'hw' => $w, 'DialStatus' => 'no-answer'])) . '</Redirect>');
+    };
+    $connect = function (string $l, string $w) use ($x, $send, $note, $careUrl, $toHer, &$keep) {
+        if (!isset(HSM_NAMES[$l])) $toHer($l, $w);   // a language with no team phone
         $d = hsm_data(); $num = (string)$d['nums'][$l];
-        $care = dirname(VOBIZ_URL) . '/care?' . http_build_query(['key' => (string)hs()['phone_key'], 'from' => $keep['from'], 'to' => $keep['to'], 'call' => $keep['call'], 'done' => hsm_url('done', ['id' => $keep['id']])]);
         if ($num === '') {   // no team phone saved for this language: she answers
             $note(['lang' => $l, 'who' => $w, 'status' => 'no team phone saved - she answered']);
-            $send('<Redirect method="POST">' . $x($care . '&DialStatus=no-answer') . '</Redirect>');
+            $send('<Redirect method="POST">' . $x($careUrl(['hl' => $l, 'hw' => $w, 'DialStatus' => 'no-answer'])) . '</Redirect>');
         }
         $note(['lang' => $l, 'who' => $w, 'status' => 'ringing the team']);
         hsm_file('conn_' . $l, true);   // made once if it is not there yet
         $send('<Dial callerId="' . $x($keep['to'] !== '' ? '+91' . $keep['to'] : OUT_FROM) . '" timeout="' . HSM_RING . '" timeLimit="3600"'
             . (hsm_file('conn_' . $l) ? ' dialMusic="' . $x(hsm_url('music', ['lang' => $l])) . '"' : '')
             . (!empty($d['tell']) && hsm_file('tell_' . $l . '_' . $w) ? ' confirmSound="' . $x(hsm_url('tell', ['lang' => $l, 'who' => $w])) . '"' : '')
-            . ' action="' . $x($care) . '" method="POST" redirect="true"><Number>+91' . $num . '</Number></Dial><Hangup/>');
+            . ' action="' . $x($careUrl(['hl' => $l, 'hw' => $w, 'done' => hsm_url('done', ['id' => $keep['id']])])) . '" method="POST" redirect="true"><Number>+91' . $num . '</Number></Dial><Hangup/>');
     };
     if ($step === '1') {
         $note([]);
@@ -136,10 +142,7 @@ if ($action === 'hsm') {
     }
     if ($step === '2') {
         if (isset(HSM_KEYS[$digit])) { $note(['lang' => HSM_KEYS[$digit]]); $send($askWho(HSM_KEYS[$digit], 1)); }
-        if (isset(HSM_AI[$digit])) {   // a language with no team phone: she answers straight away
-            $note(['lang' => HSM_AI[$digit], 'status' => 'she answered']);
-            $send('<Redirect method="POST">' . $x(dirname(VOBIZ_URL) . '/care?' . http_build_query(['key' => (string)hs()['phone_key'], 'from' => $keep['from'], 'to' => $keep['to'], 'call' => $keep['call'], 'DialStatus' => 'no-answer'])) . '</Redirect>');
-        }
+        if (isset(HSM_AI[$digit])) { $note(['lang' => HSM_AI[$digit]]); $send($askWho(HSM_AI[$digit], 1)); }   // no team phone for these: she answers after the next question
         if ($try < 2) $send($askLang(2));
         $connect('te', 'c');   // nothing usable pressed twice: Telugu phone, as a customer
     }
@@ -346,7 +349,15 @@ if ($action === 'phone_config') {
         $all[$tok] = ['exp' => time() + 7200, 'call_id' => $call['id'], 'trainer' => false, 'biz' => 'hs'];
         write_json('live.json', $all);
         hs_set(['phone_last' => time()]);
-        out(['allowed' => $allowed, 'token' => $tok, 'greeting' => $greeting, 'call_id' => $call['id'], 'returning' => false] + hs_payload());
+        $pay = hs_payload();
+        // The caller came through the call menu: she starts in the language chosen there and knows customer or provider.
+        $ml = (string)($_POST['menu_lang'] ?? ''); $mw = (string)($_POST['menu_who'] ?? '');
+        if ($allowed && isset(HSM_WHO[$mw])) { foreach ($pay['prompts'] as $l => $p0) $pay['prompts'][$l] = $p0 . "\n\n" . HSM_WHO[$mw]; $pay['prompt'] = $pay['prompts']['en']; }
+        if ($allowed && isset(HS_LANGS[$ml]) && isset($pay['prompts'][$ml])) {
+            if (isset(HSM_GREET[$ml])) { $greeting = HSM_GREET[$ml]; $call['turns'] = [['who' => 'agent', 'text' => $greeting]]; call_save($call); }
+            $pay = ['lang' => $ml, 'lang_code' => HS_LANGS[$ml]['code'], 'voice' => $pay['voices'][$ml], 'prompt' => $pay['prompts'][$ml], 'lang_set' => true] + $pay;
+        }
+        out(['allowed' => $allowed, 'token' => $tok, 'greeting' => $greeting, 'call_id' => $call['id'], 'returning' => false] + $pay);
     }
     // An outgoing call she made (a renewal reminder): the customer has just picked up. "out" is the call list entry.
     $outId = (string)($_POST['out'] ?? ''); $entry = null;

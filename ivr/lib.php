@@ -699,6 +699,11 @@ const HSM_SAY = [
     'who_te' => ['te', 'మీరు customer అయితే 1 నొక్కండి. Service provider అయితే 2 నొక్కండి.'],
     'who_hi' => ['hi', 'अगर आप customer हैं तो 1 दबाएं. Service provider हैं तो 2 दबाएं.'],
     'who_en' => ['en', 'If you are a customer, press 1. If you are a service provider, press 2.'],
+    'who_ta' => ['ta', 'நீங்கள் customer என்றால் 1 அழுத்தவும். Service provider என்றால் 2 அழுத்தவும்.'],
+    'who_ml' => ['ml', 'നിങ്ങൾ customer ആണെങ്കിൽ 1 അമർത്തുക. Service provider ആണെങ്കിൽ 2 അമർത്തുക.'],
+    'who_kn' => ['kn', 'ನೀವು customer ಆಗಿದ್ದರೆ 1 ಒತ್ತಿ. Service provider ಆಗಿದ್ದರೆ 2 ಒತ್ತಿ.'],
+    'who_mr' => ['mr', 'तुम्ही customer असाल तर 1 दाबा. Service provider असाल तर 2 दाबा.'],
+    'who_bn' => ['bn', 'আপনি customer হলে 1 টিপুন. Service provider হলে 2 টিপুন.'],
     'conn_te' => ['te', 'దయచేసి line లో ఉండండి, మిమ్మల్ని మా team కి connect చేస్తున్నాము.'],
     'conn_hi' => ['hi', 'कृपया line पर बने रहें, हम आपको हमारी team से connect कर रहे हैं.'],
     'conn_en' => ['en', 'Please stay on the line, we are connecting you to our team.'],
@@ -706,6 +711,19 @@ const HSM_SAY = [
     'tell_hi_c' => ['en', 'Hindi, Customer.'], 'tell_hi_p' => ['en', 'Hindi, Provider.'],
     'tell_en_c' => ['en', 'English, Customer.'], 'tell_en_p' => ['en', 'English, Provider.'],
 ];
+// Her first words when she takes a call that came through the menu, in the language the caller chose there.
+const HSM_GREET = [
+    'te' => 'నమస్తే, Hamara Service కి స్వాగతం. నేను మీకు ఎలా సహాయం చేయగలను?',
+    'hi' => 'नमस्ते, Hamara Service में आपका स्वागत है. मैं आपकी क्या मदद कर सकती हूँ?',
+    'ta' => 'வணக்கம், Hamara Service-க்கு வரவேற்கிறோம். நான் உங்களுக்கு எப்படி உதவலாம்?',
+    'ml' => 'നമസ്കാരം, Hamara Service-ലേക്ക് സ്വാഗതം. ഞാൻ നിങ്ങളെ എങ്ങനെ സഹായിക്കാം?',
+    'kn' => 'ನಮಸ್ಕಾರ, Hamara Service ಗೆ ಸ್ವಾಗತ. ನಾನು ನಿಮಗೆ ಹೇಗೆ ಸಹಾಯ ಮಾಡಲಿ?',
+    'mr' => 'नमस्कार, Hamara Service मध्ये आपले स्वागत आहे. मी आपली काय मदत करू शकते?',
+    'bn' => 'নমস্কার, Hamara Service-এ আপনাকে স্বাগত. আমি আপনাকে কীভাবে সাহায্য করতে পারি?',
+];
+// What she is told about a caller who answered the menu's customer-or-provider question.
+const HSM_WHO = ['c' => 'The caller already said in the phone menu that they are a CUSTOMER who wants to book or ask about a service. Do not ask whether they are a customer or a partner.',
+    'p' => 'The caller already said in the phone menu that they are a SERVICE PROVIDER (a partner who does the work). Do not ask whether they are a customer or a partner.'];
 function hsm_data(): array {
     $d = read_json('hsmenu.json', []);
     if (!is_array($d)) $d = [];
@@ -1436,7 +1454,7 @@ function gps_result_text(array $r, string $why = '', bool $ver = false): string 
 
 // ---------- after a phone call ----------
 // TaskManager entry point that creates one unassigned task (ai-call-task.php in the TaskManager project).
-const LIVE_VERSION = 53;   // must match VERSION in live/server.js; the dashboard warns when the VPS runs an older copy
+const LIVE_VERSION = 54;   // must match VERSION in live/server.js; the dashboard warns when the VPS runs an older copy
 const REC_URL = 'https://call.someswara.com/rec';   // where the call server serves a recording, with a short-lived pass
 const TASK_URL = 'https://salmon-goldfish-110661.hostingersite.com/ai-call-task.php';
 

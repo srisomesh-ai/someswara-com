@@ -16,7 +16,7 @@ const { WebSocketServer, WebSocket } = require('ws');
 
 // Goes up by one whenever this file changes. The dashboard compares it with LIVE_VERSION in lib.php and tells the
 // owner when the copy running on the VPS is older than the website, so a forgotten installer run is noticed.
-const VERSION = 53;
+const VERSION = 54;
 const PORT = +(process.env.PORT || 8790);
 const IVR_API = process.env.IVR_API || 'https://someswara.com/ivr/api.php';
 const S_HTTP = process.env.SARVAM_HTTP || 'https://api.sarvam.ai';
@@ -1235,6 +1235,9 @@ function vobizCareDone(req, res, url) {
     let status = '', bleg = '';
     for (const src of [form, url.searchParams]) for (const [k, v] of src) { if (k.toLowerCase() === 'dialstatus') status = String(v).toLowerCase(); if (k.toLowerCase() === 'dialbleguuid') bleg = String(v); }
     const q = { key, from: url.searchParams.get('from') || '', to: url.searchParams.get('to') || '', call: url.searchParams.get('call') || '', out: '' };
+    // A Hamara Service caller who came through the call menu: the language and customer-or-provider they chose go with the call.
+    const hl = (url.searchParams.get('hl') || '').replace(/[^a-z]/g, '').slice(0, 5), hw = (url.searchParams.get('hw') || '').replace(/[^cp]/g, '').slice(0, 1);
+    if (hl) q.hl = hl; if (hw) q.hw = hw;
     const done = url.searchParams.get('done') || '';
     // The dashboard notes how the call ended, stops Customer Care's phone if it is still ringing, and, when Customer Care
     // pressed a key, answers with the instruction that rings the technician: that answer is passed on to Vobiz.
@@ -1336,10 +1339,11 @@ function vobizCall(ws, key, q) {
       const rate = +fmt.sampleRate === 16000 ? 16000 : 8000;
       const known = vobizPending.get(st.callId || q.call) || {};
       let cfg;
-      try { cfg = await ivr('phone_config', { key, from: q.from || known.from || '', to: q.to || known.to || '', call_sid: String(st.callId || q.call || ''), out: q.out || '' }); }
+      try { cfg = await ivr('phone_config', { key, from: q.from || known.from || '', to: q.to || known.to || '', call_sid: String(st.callId || q.call || ''), out: q.out || '', menu_lang: q.hl || '', menu_who: q.hw || '' }); }
       catch (e) { log('phone call refused:', e.message); ws.close(); return; }
       cfg.pcm_rate = rate;
       S = newState(ws, cfg.token, cfg, rate);
+      if (cfg.lang_set) S.langSet = true;   // the caller chose this language in the call menu: she holds it
       S.sid = m.streamId || st.streamId; S.playUntil = 0; S.retrying = false;
       S.vad = { on: false, noise: 0.005, loudMs: 0, speech: 0, silent: 0, total: 0, pre: [], preMs: 0 };
       S.out = (msg) => vobizOut(S, msg);
@@ -1386,7 +1390,8 @@ server.on('upgrade', (req, socket, head) => {
     const key = url.searchParams.get('key') || '';
     if (!/^[a-f0-9]{32}$/.test(key)) return refuse('400 Bad Request');
     if (wss.clients.size >= MAX_CALLS) return refuse('503 Busy');
-    const q = { from: url.searchParams.get('from') || '', to: url.searchParams.get('to') || '', call: url.searchParams.get('call') || '', out: url.searchParams.get('out') || '' };
+    const q = { from: url.searchParams.get('from') || '', to: url.searchParams.get('to') || '', call: url.searchParams.get('call') || '', out: url.searchParams.get('out') || '',
+      hl: url.searchParams.get('hl') || '', hw: url.searchParams.get('hw') || '' };
     return wss.handleUpgrade(req, socket, head, (ws) => vobizCall(guard(ws), key, q));
   }
   if (url.pathname !== '/live' || !/^[a-f0-9]{48}$/.test(token)) return refuse('400 Bad Request');
