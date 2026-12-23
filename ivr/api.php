@@ -310,7 +310,7 @@ if ($action === 'mask_set') {
 }
 // TaskManager's admin page "Masked calls" asks for the list of calls, and for one recording. Same pass as mask_set.
 // Full numbers go out here: only TaskManager's server can ask, and it shows them to its admin alone.
-if ($action === 'mask_list' || $action === 'mask_rec_get') {
+if ($action === 'mask_list' || $action === 'mask_rec_get' || $action === 'mask_del') {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') fail('Bad request.', 400);
     $auth = (string)($_POST['auth'] ?? '');
     if (strlen($auth) !== 64 || !hash_equals(hash('sha256', task_key()), strtolower($auth))) fail('Bad key.', 403);
@@ -320,6 +320,16 @@ if ($action === 'mask_list' || $action === 'mask_rec_get') {
         if ($id === '' || !is_file($f)) fail('This recording is not here any more.', 404);
         header('Content-Type: audio/mpeg'); header('Content-Length: ' . filesize($f));
         readfile($f); exit;
+    }
+    if ($action === 'mask_del') {   // the admin removed a call from the list: its line and its recording go, nothing else
+        $id = preg_replace('~[^a-f0-9]~', '', (string)($_POST['id'] ?? ''));
+        if ($id === '') fail('Which call?');
+        $d = mask_data(); $n = count($d['log']);
+        $d['log'] = array_values(array_filter($d['log'], fn($l) => ($l['id'] ?? '') !== $id));
+        if (count($d['log']) === $n) fail('This call is not in the list any more.', 404);
+        write_json('mask.json', $d);
+        @unlink(DATA_DIR . "/maskrec/$id.mp3");
+        out(['ok' => true]);
     }
     $d = mask_data(); $rows = [];
     foreach (array_slice(array_reverse($d['log']), 0, 200) as $l) {
