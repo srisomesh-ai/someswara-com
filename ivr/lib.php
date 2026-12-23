@@ -529,8 +529,16 @@ function mask_view(): array {
     $hide = fn(string $n) => $n === '' ? '' : substr($n, 0, 2) . '••••••' . substr($n, -2);
     $exts = []; foreach ($d['exts'] as $n => $e) $exts[] = ['n' => (int)$n, 'phone' => (string)($e['phone'] ?? ''), 'name' => (string)($e['name'] ?? '')];
     usort($exts, fn($a, $b) => $a['n'] <=> $b['n']);
+    // For the list of calls: which technician and which customer a call was between, and the technician's name when his
+    // mobile is in the list of technician numbers (section 3 of the page).
+    $names = []; foreach ($d['exts'] as $e) if (($e['name'] ?? '') !== '') $names[(string)($e['phone'] ?? '')] = (string)$e['name'];
+    $who = function (array $l) use ($hide, $names) {
+        $tech = ($l['who'] ?? '') === 'technician' ? (string)($l['from'] ?? '') : ((string)($l['fwd'] ?? '') !== '' && ($l['to2'] ?? '') !== '' ? (string)$l['to2'] : (($l['tech'] ?? '') !== '' ? (string)$l['tech'] : (empty($l['care']) ? (string)($l['to'] ?? '') : '')));
+        $cust = ($l['who'] ?? '') === 'technician' ? (string)($l['to'] ?? '') : (string)($l['from'] ?? '');
+        return ['tech_no' => $hide($tech), 'tech_name' => $names[$tech] ?? '', 'cust_no' => $hide($cust)];
+    };
     return ['on' => (bool)$d['on'], 'from' => OUT_FROM, 'pairs' => $d['pairs'], 'care' => (string)$d['care'], 'exts' => $exts, 'music' => !empty($d['music']),
-        'log' => array_map(fn($l) => ['id' => (string)($l['id'] ?? ''), 'rec' => (int)($l['rec'] ?? 0), 'secs' => (int)($l['secs'] ?? 0), 'at' => (int)($l['at'] ?? 0), 'who' => (string)($l['who'] ?? ''), 'from' => $hide((string)($l['from'] ?? '')), 'to' => $hide((string)($l['to'] ?? '')),
+        'log' => array_map(fn($l) => $who($l) + ['id' => (string)($l['id'] ?? ''), 'rec' => (int)($l['rec'] ?? 0), 'secs' => (int)($l['secs'] ?? 0), 'at' => (int)($l['at'] ?? 0), 'who' => (string)($l['who'] ?? ''), 'from' => $hide((string)($l['from'] ?? '')), 'to' => $hide((string)($l['to'] ?? '')),
             'note' => (string)($l['note'] ?? ''), 'status' => (string)($l['status'] ?? ''), 'care' => !empty($l['care']), 'fwd' => (string)($l['fwd'] ?? ''), 'to2' => $hide((string)($l['to2'] ?? '')), 'status2' => (string)($l['status2'] ?? '')], array_slice(array_reverse($d['log']), 0, 30))];
 }
 
