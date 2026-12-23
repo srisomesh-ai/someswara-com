@@ -194,12 +194,14 @@ if ($action === 'mask_music') {
     $hf = mask_hello_file(false, $w);
     $u = $hf ? htmlspecialchars(mask_url('mask_hello', 'x', '&w=' . $w . '&f=welcome.' . $hf['ext']), ENT_QUOTES | ENT_XML1) : '';
     header('Content-Type: application/xml');
-    echo '<?xml version="1.0" encoding="UTF-8"?><Response>' . ($u !== '' ? str_repeat('<Play>' . $u . '</Play>', 3) : '') . '</Response>';
+    // Customer Care ringing: the welcome note, then music, twice. The two short "connecting" notes are only repeated.
+    $music = $w === '' && is_file(__DIR__ . '/hold-bgt.mp3') ? '<Play>' . htmlspecialchars(mask_url('mask_hello', 'x', '&m=1&f=music.mp3'), ENT_QUOTES | ENT_XML1) . '</Play>' : '';
+    echo '<?xml version="1.0" encoding="UTF-8"?><Response>' . ($u !== '' ? ($music !== '' ? str_repeat('<Play>' . $u . '</Play>' . $music, 2) : str_repeat('<Play>' . $u . '</Play>', 3)) : '') . '</Response>';
     exit;
 }
 // The welcome note a customer hears while Customer Care rings. Only a sound file; nothing private in it.
 if ($action === 'mask_hello') {
-    $f = mask_hello_file(false, in_array($_GET['w'] ?? '', ['tech', 'cust'], true) ? (string)$_GET['w'] : '');
+    $f = !empty($_GET['m']) ? (is_file(__DIR__ . '/hold-bgt.mp3') ? ['path' => __DIR__ . '/hold-bgt.mp3', 'mime' => 'audio/mpeg'] : null) : mask_hello_file(false, in_array($_GET['w'] ?? '', ['tech', 'cust'], true) ? (string)$_GET['w'] : '');
     if (!$f) fail('Not here.', 404);
     header('Content-Type: ' . $f['mime']);
     header('Content-Length: ' . filesize($f['path']));
