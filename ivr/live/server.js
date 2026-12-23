@@ -16,7 +16,7 @@ const { WebSocketServer, WebSocket } = require('ws');
 
 // Goes up by one whenever this file changes. The dashboard compares it with LIVE_VERSION in lib.php and tells the
 // owner when the copy running on the VPS is older than the website, so a forgotten installer run is noticed.
-const VERSION = 52;
+const VERSION = 53;
 const PORT = +(process.env.PORT || 8790);
 const IVR_API = process.env.IVR_API || 'https://someswara.com/ivr/api.php';
 const S_HTTP = process.env.SARVAM_HTTP || 'https://api.sarvam.ai';
@@ -1206,13 +1206,13 @@ const xmlSafe = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').re
 // Masked calls: a technician and a customer reach each other through the Vobiz number. Before a call is given to her,
 // the dashboard is asked whether the caller is one of a pair; if so Vobiz is told to connect the two, showing the Vobiz
 // number to the one being called. While the dashboard says there are no pairs at all, it is not asked for a minute.
-let maskQuietUntil = 0;
-async function maskFor(key, from, call) {
-  if (Date.now() < maskQuietUntil || !from) return null;
+const maskQuiet = new Map();   // per phone line: until when there is nothing to look up
+async function maskFor(key, from, call, to) {
+  if (Date.now() < (maskQuiet.get(key) || 0) || !from) return null;
   try {
-    const m = await ivr('mask_find', { key, from, call: call || '' }, 2500);
-    if (!m.any) maskQuietUntil = Date.now() + 60000;
-    return m.to ? m : null;
+    const m = await ivr('mask_find', { key, from, call: call || '', to: to || '' }, 2500);
+    if (!m.any) maskQuiet.set(key, Date.now() + 60000);
+    return m.to || m.menu ? m : null;
   } catch (e) { log('masked calls: the dashboard could not be asked:', e.message); return null; }
 }
 
@@ -1269,7 +1269,13 @@ function vobizAnswer(req, res, url) {
       vobizPending.set(call, { from, to });
       setTimeout(() => vobizPending.delete(call), 60000);
     }
-    const mask = out ? null : await maskFor(key, from, call);
+    const mask = out ? null : await maskFor(key, from, call, to);
+    if (mask && mask.menu) {   // Hamara Service call menu: the dashboard gives the steps (language, customer or provider, team phone)
+      log('Call menu: a caller is sent to the menu');
+      res.writeHead(200, { 'Content-Type': 'application/xml' });
+      res.end('<?xml version="1.0" encoding="UTF-8"?><Response><Redirect method="POST">' + xmlSafe(mask.menu) + '</Redirect></Response>');
+      return;
+    }
     if (mask) {
       log('Masked call: connecting a', mask.who || 'caller', 'to', mask.care ? 'Customer Care' : 'the other side', 'through', mask.caller_id);
       res.writeHead(200, { 'Content-Type': 'application/xml' });

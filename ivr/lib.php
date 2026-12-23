@@ -675,6 +675,63 @@ function hs(): array {
 }
 function hs_set(array $change): void { $s = settings(); $s['hs'] = $change + (array)($s['hs'] ?? []); write_json('settings.json', $s); }
 
+// ---------- Hamara Service: call menu ----------
+// A caller on the Hamara Service line first presses keys: language (1 Telugu, 2 Hindi, 3 English), then 1 customer or
+// 2 service provider. The call then rings the team phone for that language; if nobody picks up, she answers.
+const HSM_KEYS = ['1' => 'te', '2' => 'hi', '3' => 'en'];
+const HSM_NAMES = ['te' => 'Telugu', 'hi' => 'Hindi', 'en' => 'English'];
+const HSM_RING = 25;   // seconds the team phone rings before she answers
+// Every sentence of the menu: [language it is spoken in, words]. Each is made once, in her voice, and kept as a file.
+const HSM_SAY = [
+    'welcome' => ['en', 'Welcome to Hamara Service.'],
+    'lang_te' => ['te', 'తెలుగు కోసం 1 నొక్కండి.'],
+    'lang_hi' => ['hi', 'हिंदी के लिए 2 दबाएं.'],
+    'lang_en' => ['en', 'For English, press 3.'],
+    'who_te' => ['te', 'మీరు customer అయితే 1 నొక్కండి. Service provider అయితే 2 నొక్కండి.'],
+    'who_hi' => ['hi', 'अगर आप customer हैं तो 1 दबाएं. Service provider हैं तो 2 दबाएं.'],
+    'who_en' => ['en', 'If you are a customer, press 1. If you are a service provider, press 2.'],
+    'conn_te' => ['te', 'దయచేసి line లో ఉండండి, మిమ్మల్ని మా team కి connect చేస్తున్నాము.'],
+    'conn_hi' => ['hi', 'कृपया line पर बने रहें, हम आपको हमारी team से connect कर रहे हैं.'],
+    'conn_en' => ['en', 'Please stay on the line, we are connecting you to our team.'],
+    'tell_te_c' => ['en', 'Telugu, Customer.'], 'tell_te_p' => ['en', 'Telugu, Provider.'],
+    'tell_hi_c' => ['en', 'Hindi, Customer.'], 'tell_hi_p' => ['en', 'Hindi, Provider.'],
+    'tell_en_c' => ['en', 'English, Customer.'], 'tell_en_p' => ['en', 'English, Provider.'],
+];
+function hsm_data(): array {
+    $d = read_json('hsmenu.json', []);
+    if (!is_array($d)) $d = [];
+    $d += ['on' => false, 'tell' => true, 'nums' => [], 'log' => []];
+    foreach (HSM_NAMES as $l => $n) if (!preg_match('~^[6-9]\d{9}$~', (string)($d['nums'][$l] ?? ''))) $d['nums'][$l] = '';
+    return $d;
+}
+function hsm_file(string $id, bool $make = false): ?array {
+    if (!isset(HSM_SAY[$id])) return null;
+    [$lang, $say] = HSM_SAY[$id];
+    $voice = HS_FAST[$lang] ?? HS_VOICE;
+    $base = DATA_DIR . '/hsm_' . $id . '_' . substr(md5($say . '|' . $voice), 0, 10);
+    foreach (['mp3' => 'audio/mpeg', 'wav' => 'audio/wav'] as $ext => $mime) if (is_file("$base.$ext")) return ['path' => "$base.$ext", 'mime' => $mime, 'ext' => $ext];
+    if (!$make || sarvam_key() === '') return null;
+    $t = sarvam_tts($say, $voice, $lang, HS_LANGS[$lang]['code']);
+    $bin = isset($t['audio']) ? base64_decode((string)$t['audio'], true) : false;
+    if ($bin === false || strlen($bin) < 1000) return null;
+    $ext = substr($bin, 0, 4) === 'RIFF' ? 'wav' : 'mp3';
+    if (file_put_contents("$base.$ext", $bin) === false) return null;
+    return ['path' => "$base.$ext", 'mime' => $ext === 'wav' ? 'audio/wav' : 'audio/mpeg', 'ext' => $ext];
+}
+// Makes every sentence that is not there yet. Returns how many are still missing.
+function hsm_make_all(): int { $miss = 0; foreach (HSM_SAY as $id => $x) if (!hsm_file($id, true)) $miss++; return $miss; }
+// The dashboard's own address for one step of the menu, as Vobiz must call it.
+function hsm_url(string $step, array $q = []): string {
+    return 'https://' . ($_SERVER['HTTP_HOST'] ?? 'someswara.com') . strtok((string)($_SERVER['REQUEST_URI'] ?? '/ivr/api.php'), '?') . '?' . http_build_query(['action' => 'hsm', 'step' => $step, 'key' => (string)(hs()['phone_key'] ?? '')] + $q);
+}
+function hsm_view(): array {
+    $d = hsm_data(); $ready = 0;
+    foreach (HSM_SAY as $id => $x) if (hsm_file($id)) $ready++;
+    $log = [];
+    foreach (array_reverse(array_slice($d['log'], -40)) as $l) $log[] = ['at' => date('d M, g:i a', (int)($l['at'] ?? 0)), 'from' => (string)($l['from'] ?? ''), 'lang' => HSM_NAMES[$l['lang'] ?? ''] ?? '', 'who' => ($l['who'] ?? '') === 'p' ? 'Provider' : (($l['who'] ?? '') === 'c' ? 'Customer' : ''), 'status' => (string)($l['status'] ?? '')];
+    return ['on' => !empty($d['on']), 'tell' => !empty($d['tell']), 'nums' => $d['nums'], 'ready' => $ready === count(HSM_SAY), 'ring' => HSM_RING, 'log' => $log];
+}
+
 // Her instructions for a Hamara Service call, for one language.
 function hs_prompt(string $lang = 'en'): string {
     $name = (HS_LANGS[$lang] ?? HS_LANGS['en'])['name'];
@@ -1369,7 +1426,7 @@ function gps_result_text(array $r, string $why = '', bool $ver = false): string 
 
 // ---------- after a phone call ----------
 // TaskManager entry point that creates one unassigned task (ai-call-task.php in the TaskManager project).
-const LIVE_VERSION = 52;   // must match VERSION in live/server.js; the dashboard warns when the VPS runs an older copy
+const LIVE_VERSION = 53;   // must match VERSION in live/server.js; the dashboard warns when the VPS runs an older copy
 const REC_URL = 'https://call.someswara.com/rec';   // where the call server serves a recording, with a short-lived pass
 const TASK_URL = 'https://salmon-goldfish-110661.hostingersite.com/ai-call-task.php';
 
@@ -1640,11 +1697,11 @@ function speech_text(string $t): string {
 }
 
 // Agent text to speech in the call's language. Returns base64 audio (MP3, about a tenth the size of WAV).
-function sarvam_tts(string $text, string $speaker, string $lang = 'te'): array {
+function sarvam_tts(string $text, string $speaker, string $lang = 'te', string $code = ''): array {
     $key = sarvam_key();
     $headers = ["api-subscription-key: $key", 'Content-Type: application/json'];
     $model = strpos($speaker, '_') !== false ? 'bulbul:v4-flash' : 'bulbul:v3';
-    $body = ['text' => mb_substr(speech_text($text), 0, 2400), 'language_code' => LANGS[$lang]['code'] ?? 'te-IN', 'model' => $model,
+    $body = ['text' => mb_substr(speech_text($text), 0, 2400), 'language_code' => $code !== '' ? $code : (LANGS[$lang]['code'] ?? 'te-IN'), 'model' => $model,
         'speaker' => $speaker, 'speech_sample_rate' => 24000, 'output_audio_codec' => 'mp3', 'pace' => 1.3];
     $r = http_post('https://api.sarvam.ai/text-to-speech', $headers, json_encode($body, JSON_UNESCAPED_UNICODE), 15);
     if ($r['code'] === 400 || $r['code'] === 422) {

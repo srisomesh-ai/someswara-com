@@ -16,7 +16,7 @@ function fail(string $msg, int $code = 400): void { out(['error' => $msg], $code
 
 // Anything that changes data must be a POST sent by this page (custom header blocks cross-site forms).
 $writes = ['setup', 'login', 'logout', 'save_settings', 'call_start', 'call_turn', 'call_text', 'call_end', 'call_flag',
-    'training_save', 'correction_save', 'correction_ignore', 'live_token', 'phone_save', 'phone_newkey', 'train_save', 'product_save', 'product_remove', 'product_notes', 'gps_save', 'rec_token', 'areas_key', 'out_auth', 'out_test', 'mask_save', 'mask_add', 'mask_remove', 'mask_care', 'mask_ext', 'mask_music_save', 'areas_save', 'area_tech_add', 'area_tech_remove'];
+    'training_save', 'correction_save', 'correction_ignore', 'live_token', 'phone_save', 'phone_newkey', 'train_save', 'product_save', 'product_remove', 'product_notes', 'gps_save', 'rec_token', 'areas_key', 'out_auth', 'out_test', 'mask_save', 'mask_add', 'mask_remove', 'mask_care', 'mask_ext', 'hsm_save', 'hsm_nums', 'hsm_tell', 'mask_music_save', 'areas_save', 'area_tech_add', 'area_tech_remove'];
 if (in_array($action, $writes, true)) {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || ($_SERVER['HTTP_X_IVR'] ?? '') !== '1') fail('Bad request.', 400);
 }
@@ -71,10 +71,87 @@ if ($action === 'rec_check') {
 // A real phone call has reached the live call server. The secret key in the address Exotel was given is the pass.
 if ($action === 'out_tick') out(['said' => out_tick()]);
 
+// Hamara Service call menu: one step of the call, asked for by Vobiz. Answers with instructions (XML) or a sound file.
+if ($action === 'hsm') {
+    $hk = (string)(hs()['phone_key'] ?? '');
+    if ($hk === '' || !hash_equals($hk, (string)($_GET['key'] ?? ''))) fail('Bad key.', 403);
+    $step = (string)($_GET['step'] ?? '');
+    if ($step === 'audio') {
+        $f = hsm_file((string)($_GET['f'] ?? ''));
+        if (!$f) fail('Not here.', 404);
+        header('Content-Type: ' . $f['mime']); header('Content-Length: ' . filesize($f['path'])); header('Cache-Control: public, max-age=86400');
+        readfile($f['path']); exit;
+    }
+    $x = fn(string $v) => htmlspecialchars($v, ENT_QUOTES | ENT_XML1);
+    $play = function (string $id) use ($x) { $f = hsm_file($id); return $f ? '<Play>' . $x(hsm_url('audio', ['f' => $id, 'n' => 'a.' . $f['ext']])) . '</Play>' : ''; };
+    $send = function (string $xml) { header('Content-Type: application/xml'); echo '<?xml version="1.0" encoding="UTF-8"?><Response>' . $xml . '</Response>'; exit; };
+    $lang = isset(HSM_NAMES[$_GET['lang'] ?? '']) ? (string)$_GET['lang'] : '';
+    $who = in_array($_GET['who'] ?? '', ['c', 'p'], true) ? (string)$_GET['who'] : '';
+    if ($step === 'music') $send(str_repeat($play('conn_' . ($lang ?: 'te')), 3));
+    if ($step === 'tell') $send($play('tell_' . ($lang ?: 'te') . '_' . ($who ?: 'c')));
+    $in = array_change_key_case($_POST + $_GET, CASE_LOWER);
+    $id = $step === '1' ? bin2hex(random_bytes(6)) : preg_replace('~[^a-f0-9]~', '', (string)($_GET['id'] ?? ''));   // a new call gets its id here
+    $keep = ['id' => $id, 'from' => phone_digits($_GET['from'] ?? ''), 'to' => phone_digits($_GET['to'] ?? ''), 'call' => clean_line((string)($_GET['call'] ?? ''), 80)];
+    $note = function (array $change) use (&$keep) {   // write what is known about this call into the list on the dashboard
+        $d = hsm_data(); $hit = false;
+        foreach ($d['log'] as &$l) if (($l['id'] ?? '') === $keep['id']) { $l = $change + $l; $hit = true; }
+        unset($l);
+        if (!$hit) $d['log'][] = $change + ['id' => $keep['id'], 'at' => time(), 'from' => $keep['from'], 'lang' => '', 'who' => '', 'status' => 'in the menu'];
+        $d['log'] = array_slice($d['log'], -200);
+        write_json('hsmenu.json', $d);
+    };
+    if ($step === 'done') {   // the team phone stopped ringing or the talk is over (told by the call server)
+        $st = strtolower(clean_line((string)($in['dialstatus'] ?? ''), 20));
+        $was = ''; foreach (hsm_data()['log'] as $l) if (($l['id'] ?? '') === $id) $was = (string)($l['status'] ?? '');
+        if ($id !== '' && $was === 'ringing the team') $note(['status' => $st === 'completed' ? 'team answered' : 'team did not pick up - she answered']);
+        $send('<Hangup/>');
+    }
+    $ask = fn(string $next, array $q, string $sounds) => '<Gather action="' . $x(hsm_url($next, $q + $keep)) . '" method="POST" inputType="dtmf" numDigits="1" executionTimeout="8">' . $sounds . '</Gather>'
+        . '<Redirect method="POST">' . $x(hsm_url($next, $q + $keep + ['none' => 1])) . '</Redirect>';   // no key pressed: the same step decides what comes next
+    $try = (int)($_GET['try'] ?? 1);
+    $digit = empty($_GET['none']) ? substr(preg_replace('~\D~', '', (string)($in['digits'] ?? '')), 0, 1) : '';
+    $askLang = fn(int $t) => $ask('2', ['try' => $t], ($t === 1 ? $play('welcome') : '') . $play('lang_te') . $play('lang_hi') . $play('lang_en'));
+    $askWho = fn(string $l, int $t) => $ask('3', ['lang' => $l, 'try' => $t], $play('who_' . $l));
+    $connect = function (string $l, string $w) use ($x, $send, $note, &$keep) {
+        $d = hsm_data(); $num = (string)$d['nums'][$l];
+        $care = dirname(VOBIZ_URL) . '/care?' . http_build_query(['key' => (string)hs()['phone_key'], 'from' => $keep['from'], 'to' => $keep['to'], 'call' => $keep['call'], 'done' => hsm_url('done', ['id' => $keep['id']])]);
+        if ($num === '') {   // no team phone saved for this language: she answers
+            $note(['lang' => $l, 'who' => $w, 'status' => 'no team phone saved - she answered']);
+            $send('<Redirect method="POST">' . $x($care . '&DialStatus=no-answer') . '</Redirect>');
+        }
+        $note(['lang' => $l, 'who' => $w, 'status' => 'ringing the team']);
+        $send('<Dial callerId="' . $x($keep['to'] !== '' ? '+91' . $keep['to'] : OUT_FROM) . '" timeout="' . HSM_RING . '" timeLimit="3600"'
+            . (hsm_file('conn_' . $l) ? ' dialMusic="' . $x(hsm_url('music', ['lang' => $l])) . '"' : '')
+            . (!empty($d['tell']) && hsm_file('tell_' . $l . '_' . $w) ? ' confirmSound="' . $x(hsm_url('tell', ['lang' => $l, 'who' => $w])) . '"' : '')
+            . ' action="' . $x($care) . '" method="POST" redirect="true"><Number>+91' . $num . '</Number></Dial><Hangup/>');
+    };
+    if ($step === '1') {
+        $note([]);
+        $send($askLang(1));
+    }
+    if ($step === '2') {
+        if (isset(HSM_KEYS[$digit])) { $note(['lang' => HSM_KEYS[$digit]]); $send($askWho(HSM_KEYS[$digit], 1)); }
+        if ($try < 2) $send($askLang(2));
+        $connect('te', 'c');   // nothing usable pressed twice: Telugu phone, as a customer
+    }
+    if ($step === '3' && $lang !== '') {
+        if ($digit === '1' || $digit === '2') $connect($lang, $digit === '2' ? 'p' : 'c');
+        if ($try < 2) $send($askWho($lang, 2));
+        $connect($lang, 'c');
+    }
+    $send('<Hangup/>');
+}
+
 // Masked calls. The call server asks, before it answers a call on the Bharat GPS number: is this caller one of a
 // technician and customer pair? "any" tells it whether there is anything to look up at all, so it can skip asking.
 if ($action === 'mask_find') {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') fail('Bad request.', 400);
+    // The Hamara Service line: when its call menu is on, the call starts with the menu instead of her.
+    $hk = (string)(hs()['phone_key'] ?? '');
+    if ($hk !== '' && hash_equals($hk, (string)($_POST['key'] ?? ''))) {
+        if (empty(hsm_data()['on'])) out(['to' => '', 'any' => false]);
+        out(['to' => '', 'any' => true, 'menu' => hsm_url('1', ['from' => phone_digits($_POST['from'] ?? ''), 'to' => phone_digits($_POST['to'] ?? ''), 'call' => clean_line((string)($_POST['call'] ?? ''), 80)])]);
+    }
     $s = settings();
     if (empty($s['phone_key']) || !hash_equals((string)$s['phone_key'], (string)($_POST['key'] ?? ''))) out(['to' => '', 'any' => false]);
     $d = mask_data();
@@ -803,6 +880,33 @@ case 'out_get':
 
 case 'mask_get':
     out(mask_view());
+
+case 'hsm_get':
+    out(hsm_view());
+case 'hsm_save': {   // call menu on or off
+    $on = !empty($_POST['on']);
+    if ($on) {
+        if ((string)(hs()['phone_key'] ?? '') === '') fail('First set up the Hamara Service phone line on the Phone line page.');
+        @set_time_limit(120);
+        if (hsm_make_all() > 0) fail('Her voice for the menu could not be made just now. Check the Sarvam key and balance, then press Turn on again.');
+    }
+    $d = hsm_data(); $d['on'] = $on; write_json('hsmenu.json', $d);
+    out(hsm_view());
+}
+case 'hsm_tell': {   // say the caller's choice to the team before connecting: on or off
+    $d = hsm_data(); $d['tell'] = !empty($_POST['on']); write_json('hsmenu.json', $d);
+    out(hsm_view());
+}
+case 'hsm_nums': {
+    $d = hsm_data();
+    foreach (HSM_NAMES as $l => $name) {
+        $raw = trim((string)($_POST[$l] ?? '')); $n = phone_digits($raw);
+        if ($raw !== '' && !preg_match('~^[6-9]\d{9}$~', $n)) fail($name . ' phone: type a 10 digit mobile number, or leave it empty.');
+        $d['nums'][$l] = $raw === '' ? '' : $n;
+    }
+    write_json('hsmenu.json', $d);
+    out(hsm_view());
+}
 
 case 'mask_audio': {   // play one masked call's recording (logged-in owner only)
     $id = preg_replace('~[^a-f0-9]~', '', (string)($_GET['id'] ?? ''));

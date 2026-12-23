@@ -173,6 +173,7 @@ textarea{font:inherit;color:var(--text);width:100%;padding:12px;border-radius:8p
       <button type="button" data-biz="bgt" data-view="soon" data-step="4" data-name="Leads">Leads</button>
       <button type="button" data-view="training">Training</button>
       <button type="button" data-biz="hs" class="hide" data-view="know">What she knows</button>
+      <button type="button" data-biz="hs" class="hide" data-view="menu">Call menu</button>
       <button type="button" data-biz="bgt" data-view="products">Products and prices</button>
       <button type="button" data-view="settings">Voice and language</button>
       <button type="button" data-view="phone">Phone line</button>
@@ -402,6 +403,32 @@ textarea{font:inherit;color:var(--text);width:100%;padding:12px;border-radius:8p
     </div>
 
     <!-- Masked calls -->
+    <div id="view-menu" class="hide" style="display:flex;flex-direction:column;gap:20px">
+      <div class="head"><div><h1>Call menu</h1><div class="sub">Callers choose a language, then customer or service provider, and are connected to your team's phone.</div></div></div>
+      <div class="card stack" style="gap:12px">
+        <div class="thead" style="flex-wrap:wrap"><h2>1. Call menu</h2><span class="pill" id="hm-state">Off</span></div>
+        <div class="hint14">Off: she answers every call herself, as before. On: the caller hears "Welcome to Hamara Service", presses <b>1</b> Telugu, <b>2</b> Hindi or <b>3</b> English, then <b>1</b> customer or <b>2</b> service provider, and the phone for that language rings. If nobody picks up in <span id="hm-ring">25</span> seconds, she answers the call.</div>
+        <div class="hint14">A caller who presses nothing is asked once more, then goes to the Telugu phone as a customer. After turning on or off, allow one minute before testing.</div>
+        <div class="inline"><button type="button" class="btn-save" id="hm-on">Turn on</button><button type="button" class="btn" id="hm-off">Turn off</button></div>
+      </div>
+      <form class="card stack" id="hm-form" style="gap:14px">
+        <h2>2. Team phones</h2>
+        <div class="hint14">The mobile that rings for each language. A language left empty is answered by her.</div>
+        <div class="row">
+          <div class="field" style="flex:1 1 180px"><label for="hm-te">Telugu</label><input id="hm-te" type="tel" inputmode="numeric" maxlength="14" placeholder="10 digits" autocomplete="off"></div>
+          <div class="field" style="flex:1 1 180px"><label for="hm-hi">Hindi</label><input id="hm-hi" type="tel" inputmode="numeric" maxlength="14" placeholder="10 digits" autocomplete="off"></div>
+          <div class="field" style="flex:1 1 180px"><label for="hm-en">English</label><input id="hm-en" type="tel" inputmode="numeric" maxlength="14" placeholder="10 digits" autocomplete="off"></div>
+        </div>
+        <div><button type="submit" class="btn-save">Save</button></div>
+        <div class="thead" style="flex-wrap:wrap;margin-top:6px"><b>Tell the team what the caller chose</b><span class="pill" id="hm-tell-state">On</span></div>
+        <div class="hint14">On: the person who picks up first hears, for example, "Telugu, Provider", and is then connected. If calls stop connecting, turn this off here; no update is needed.</div>
+        <div class="inline"><button type="button" class="btn" id="hm-tell-on">Turn on</button><button type="button" class="btn" id="hm-tell-off">Turn off</button></div>
+      </form>
+      <div class="card stack" style="gap:10px">
+        <h2>3. Latest calls</h2>
+        <div id="hm-log" class="stack" style="gap:8px"></div>
+      </div>
+    </div>
     <div id="view-mask" class="hide" style="display:flex;flex-direction:column;gap:20px">
       <div class="head"><div><h1>Masked calls</h1><div class="sub">A technician and a customer talk through your number. Neither sees the other's mobile number.</div></div></div>
       <div class="card stack" style="gap:12px">
@@ -686,7 +713,7 @@ $('logout').addEventListener('click', async () => { await endCall(); await api('
 
 // ---------- views ----------
 function show(view) {
-  for (const v of ['overview', 'history', 'settings', 'training', 'know', 'products', 'phone', 'gps', 'areas', 'out', 'mask', 'soon']) $('view-' + v).classList.toggle('hide', v !== view);
+  for (const v of ['overview', 'history', 'settings', 'training', 'know', 'products', 'phone', 'gps', 'areas', 'out', 'mask', 'menu', 'soon']) $('view-' + v).classList.toggle('hide', v !== view);
 }
 document.querySelectorAll('.nav button').forEach((b) => b.addEventListener('click', () => {
   document.querySelectorAll('.nav button').forEach((x) => x.classList.remove('on'));
@@ -700,6 +727,7 @@ document.querySelectorAll('.nav button').forEach((b) => b.addEventListener('clic
   if (b.dataset.view === 'areas') loadAreas();
   if (b.dataset.view === 'out') loadOut();
   if (b.dataset.view === 'mask') loadMask();
+  if (b.dataset.view === 'menu') loadMenu();
   if (b.dataset.view === 'soon') {
     $('soon-title').textContent = b.dataset.name;
     $('soon-text').textContent = b.dataset.name + ' is step ' + b.dataset.step + ' of the build. It is not built yet.';
@@ -1323,6 +1351,30 @@ function renderAreas(d) {
   });
   $('sa-km').value = d.km; $('sa-out').value = d.outside;
 }
+// ---------- Hamara Service call menu ----------
+function renderMenu(d) {
+  $('hm-state').textContent = d.on ? 'On' : 'Off'; $('hm-state').className = 'pill' + (d.on ? ' good' : '');
+  $('hm-tell-state').textContent = d.tell ? 'On' : 'Off'; $('hm-tell-state').className = 'pill' + (d.tell ? ' good' : '');
+  $('hm-ring').textContent = d.ring;
+  for (const l of ['te', 'hi', 'en']) if (document.activeElement !== $('hm-' + l)) $('hm-' + l).value = d.nums[l] ? String(d.nums[l]).replace(/^(\d{5})(\d{5})$/, '$1 $2') : '';
+  const box = $('hm-log'); box.textContent = '';
+  if (!d.log.length) box.appendChild(el('div', 'hint14', 'No calls through the menu yet.'));
+  d.log.forEach((l) => {
+    const row = el('div', 'hint14');
+    row.appendChild(el('b', '', l.at + ' · ' + (l.from ? String(l.from).replace(/^(\d{5})(\d{5})$/, '$1 $2') : 'unknown number')));
+    row.appendChild(document.createTextNode(' · ' + [l.lang, l.who, l.status].filter(Boolean).join(' · ')));
+    box.appendChild(row);
+  });
+}
+async function loadMenu() { try { renderMenu(await api('hsm_get')); } catch (err) { toast(err.message); } }
+$('hm-on').addEventListener('click', async () => { try { toast('Making her voice for the menu. This can take half a minute…'); renderMenu(await api('hsm_save', { on: 1 })); toast('Call menu is on.'); } catch (err) { toast(err.message); } });
+$('hm-off').addEventListener('click', async () => { try { renderMenu(await api('hsm_save', { on: '' })); toast('Call menu is off. She answers every call.'); } catch (err) { toast(err.message); } });
+$('hm-tell-on').addEventListener('click', async () => { try { renderMenu(await api('hsm_tell', { on: 1 })); toast('On.'); } catch (err) { toast(err.message); } });
+$('hm-tell-off').addEventListener('click', async () => { try { renderMenu(await api('hsm_tell', { on: '' })); toast('Off.'); } catch (err) { toast(err.message); } });
+$('hm-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  try { renderMenu(await api('hsm_nums', { te: $('hm-te').value, hi: $('hm-hi').value, en: $('hm-en').value })); toast('Saved.'); } catch (err) { toast(err.message); }
+});
 // ---------- masked calls ----------
 const mkNum = (n) => String(n).replace(/^(\d{5})(\d{5})$/, '$1 $2');
 function renderMask(d) {
