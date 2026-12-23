@@ -498,10 +498,11 @@ const MASK_HELLO_TECH = 'మిమ్మల్ని మీ technician కి co
 const MASK_HELLO_CUST = 'మిమ్మల్ని customer కి connect చేస్తున్నాము. దయచేసి line లో ఉండండి.';
 function mask_hello_file(bool $make = false, string $which = ''): ?array {
     $say = $which === 'tech' ? MASK_HELLO_TECH : ($which === 'cust' ? MASK_HELLO_CUST : MASK_HELLO);
-    $base = DATA_DIR . '/mask_hello_' . substr(md5($say . '|' . current_voice()), 0, 10);
+    $pace = $which === '' ? 1.0 : 1.3;   // the Customer Care welcome note is said slowly
+    $base = DATA_DIR . '/mask_hello_' . substr(md5($say . '|' . current_voice() . ($pace !== 1.3 ? '|' . $pace : '')), 0, 10);
     foreach (['mp3' => 'audio/mpeg', 'wav' => 'audio/wav'] as $ext => $mime) if (is_file("$base.$ext")) return ['path' => "$base.$ext", 'mime' => $mime, 'ext' => $ext];
     if (!$make || sarvam_key() === '') return null;
-    $t = sarvam_tts($say, current_voice(), 'te');
+    $t = sarvam_tts($say, current_voice(), 'te', '', $pace);
     $bin = isset($t['audio']) ? base64_decode((string)$t['audio'], true) : false;
     if ($bin === false || strlen($bin) < 1000) return null;
     $ext = substr($bin, 0, 4) === 'RIFF' ? 'wav' : 'mp3';

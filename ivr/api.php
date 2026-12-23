@@ -180,7 +180,7 @@ if ($action === 'mask_find') {
     $d['log'] = array_slice($d['log'], -200);
     write_json('mask.json', $d);
     $pay = ['to' => '+91' . ($care ? $d['care'] : $m['to']), 'caller_id' => OUT_FROM, 'any' => true, 'id' => $id, 'who' => $m['who'], 'done' => mask_url('mask_done', $id), 'rec' => mask_url('mask_rec', $id)];
-    if ($care && !empty($d['music']) && mask_hello_file()) $pay['music'] = mask_url('mask_music', $id);   // welcome note for the caller while Customer Care rings
+    if ($care && !empty($d['music']) && mask_hello_file(true)) $pay['music'] = mask_url('mask_music', $id);   // welcome note for the caller while Customer Care rings
     // A direct call (technician to customer, or customer to technician): the caller hears who is being connected.
     if (!$care && !empty($d['music'])) { $w = $m['who'] === 'customer' ? 'tech' : 'cust'; if (mask_hello_file(true, $w)) $pay['music'] = mask_url('mask_music', $id, '&w=' . $w); }
     if ($care) $pay += ['care' => true, 'keys' => implode(',', array_merge(['0'], array_map('strval', array_keys($d['exts'])))), 'cb' => mask_url('mask_key', $id)];
