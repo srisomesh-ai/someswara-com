@@ -77,7 +77,7 @@ if ($action === 'hsm') {
     if ($hk === '' || !hash_equals($hk, (string)($_GET['key'] ?? ''))) fail('Bad key.', 403);
     $step = (string)($_GET['step'] ?? '');
     if ($step === 'audio') {
-        $f = hsm_file((string)($_GET['f'] ?? ''));
+        $f = ($_GET['f'] ?? '') === 'music' ? (is_file(__DIR__ . '/hold.mp3') ? ['path' => __DIR__ . '/hold.mp3', 'mime' => 'audio/mpeg', 'ext' => 'mp3'] : null) : hsm_file((string)($_GET['f'] ?? ''));
         if (!$f) fail('Not here.', 404);
         header('Content-Type: ' . $f['mime']); header('Content-Length: ' . filesize($f['path'])); header('Cache-Control: public, max-age=86400');
         readfile($f['path']); exit;
@@ -87,7 +87,10 @@ if ($action === 'hsm') {
     $send = function (string $xml) { header('Content-Type: application/xml'); echo '<?xml version="1.0" encoding="UTF-8"?><Response>' . $xml . '</Response>'; exit; };
     $lang = isset(HSM_NAMES[$_GET['lang'] ?? '']) ? (string)$_GET['lang'] : '';
     $who = in_array($_GET['who'] ?? '', ['c', 'p'], true) ? (string)$_GET['who'] : '';
-    if ($step === 'music') $send(str_repeat($play('conn_' . ($lang ?: 'te')), 3));
+    if ($step === 'music') {   // while the team phone rings: the sentence, then music, twice
+        $music = is_file(__DIR__ . '/hold.mp3') ? '<Play>' . $x(hsm_url('audio', ['f' => 'music', 'n' => 'a.mp3'])) . '</Play>' : '';
+        $send(str_repeat($play('conn_' . ($lang ?: 'te')) . $music, 2));
+    }
     if ($step === 'tell') $send($play('tell_' . ($lang ?: 'te') . '_' . ($who ?: 'c')));
     $in = array_change_key_case($_POST + $_GET, CASE_LOWER);
     $id = $step === '1' ? bin2hex(random_bytes(6)) : preg_replace('~[^a-f0-9]~', '', (string)($_GET['id'] ?? ''));   // a new call gets its id here
@@ -120,6 +123,7 @@ if ($action === 'hsm') {
             $send('<Redirect method="POST">' . $x($care . '&DialStatus=no-answer') . '</Redirect>');
         }
         $note(['lang' => $l, 'who' => $w, 'status' => 'ringing the team']);
+        hsm_file('conn_' . $l, true);   // made once if it is not there yet
         $send('<Dial callerId="' . $x($keep['to'] !== '' ? '+91' . $keep['to'] : OUT_FROM) . '" timeout="' . HSM_RING . '" timeLimit="3600"'
             . (hsm_file('conn_' . $l) ? ' dialMusic="' . $x(hsm_url('music', ['lang' => $l])) . '"' : '')
             . (!empty($d['tell']) && hsm_file('tell_' . $l . '_' . $w) ? ' confirmSound="' . $x(hsm_url('tell', ['lang' => $l, 'who' => $w])) . '"' : '')

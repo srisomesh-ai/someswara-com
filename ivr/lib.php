@@ -708,10 +708,11 @@ function hsm_file(string $id, bool $make = false): ?array {
     if (!isset(HSM_SAY[$id])) return null;
     [$lang, $say] = HSM_SAY[$id];
     $voice = HS_FAST[$lang] ?? HS_VOICE;
-    $base = DATA_DIR . '/hsm_' . $id . '_' . substr(md5($say . '|' . $voice), 0, 10);
+    $pace = strpos($id, 'conn_') === 0 ? 1.0 : 1.3;   // "please stay on the line" is said slowly
+    $base = DATA_DIR . '/hsm_' . $id . '_' . substr(md5($say . '|' . $voice . ($pace !== 1.3 ? '|' . $pace : '')), 0, 10);
     foreach (['mp3' => 'audio/mpeg', 'wav' => 'audio/wav'] as $ext => $mime) if (is_file("$base.$ext")) return ['path' => "$base.$ext", 'mime' => $mime, 'ext' => $ext];
     if (!$make || sarvam_key() === '') return null;
-    $t = sarvam_tts($say, $voice, $lang, HS_LANGS[$lang]['code']);
+    $t = sarvam_tts($say, $voice, $lang, HS_LANGS[$lang]['code'], $pace);
     $bin = isset($t['audio']) ? base64_decode((string)$t['audio'], true) : false;
     if ($bin === false || strlen($bin) < 1000) return null;
     $ext = substr($bin, 0, 4) === 'RIFF' ? 'wav' : 'mp3';
@@ -1697,12 +1698,12 @@ function speech_text(string $t): string {
 }
 
 // Agent text to speech in the call's language. Returns base64 audio (MP3, about a tenth the size of WAV).
-function sarvam_tts(string $text, string $speaker, string $lang = 'te', string $code = ''): array {
+function sarvam_tts(string $text, string $speaker, string $lang = 'te', string $code = '', float $pace = 1.3): array {
     $key = sarvam_key();
     $headers = ["api-subscription-key: $key", 'Content-Type: application/json'];
     $model = strpos($speaker, '_') !== false ? 'bulbul:v4-flash' : 'bulbul:v3';
     $body = ['text' => mb_substr(speech_text($text), 0, 2400), 'language_code' => $code !== '' ? $code : (LANGS[$lang]['code'] ?? 'te-IN'), 'model' => $model,
-        'speaker' => $speaker, 'speech_sample_rate' => 24000, 'output_audio_codec' => 'mp3', 'pace' => 1.3];
+        'speaker' => $speaker, 'speech_sample_rate' => 24000, 'output_audio_codec' => 'mp3', 'pace' => $pace];
     $r = http_post('https://api.sarvam.ai/text-to-speech', $headers, json_encode($body, JSON_UNESCAPED_UNICODE), 15);
     if ($r['code'] === 400 || $r['code'] === 422) {
         // If compressed audio is refused, fall back to the default WAV.
