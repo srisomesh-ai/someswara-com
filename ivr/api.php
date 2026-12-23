@@ -307,6 +307,28 @@ if ($action === 'mask_set') {
     write_json('mask.json', $d);
     out(['ok' => true, 'on' => (bool)$d['on'], 'call' => OUT_FROM]);
 }
+// TaskManager's admin page "Masked calls" asks for the list of calls, and for one recording. Same pass as mask_set.
+// Full numbers go out here: only TaskManager's server can ask, and it shows them to its admin alone.
+if ($action === 'mask_list' || $action === 'mask_rec_get') {
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') fail('Bad request.', 400);
+    $auth = (string)($_POST['auth'] ?? '');
+    if (strlen($auth) !== 64 || !hash_equals(hash('sha256', task_key()), strtolower($auth))) fail('Bad key.', 403);
+    if ($action === 'mask_rec_get') {
+        $id = preg_replace('~[^a-f0-9]~', '', (string)($_POST['id'] ?? ''));
+        $f = DATA_DIR . "/maskrec/$id.mp3";
+        if ($id === '' || !is_file($f)) fail('This recording is not here any more.', 404);
+        header('Content-Type: audio/mpeg'); header('Content-Length: ' . filesize($f));
+        readfile($f); exit;
+    }
+    $d = mask_data(); $rows = [];
+    foreach (array_slice(array_reverse($d['log']), 0, 200) as $l) {
+        $byTech = ($l['who'] ?? '') === 'technician';
+        $tech = $byTech ? (string)($l['from'] ?? '') : ((string)($l['fwd'] ?? '') !== '' && ($l['to2'] ?? '') !== '' ? (string)$l['to2'] : (($l['tech'] ?? '') !== '' ? (string)$l['tech'] : (empty($l['care']) ? (string)($l['to'] ?? '') : '')));
+        $rows[] = ['id' => (string)($l['id'] ?? ''), 'at' => (int)($l['at'] ?? 0), 'who' => $byTech ? 'technician' : 'customer', 'tech' => $tech, 'cust' => $byTech ? (string)($l['to'] ?? '') : (string)($l['from'] ?? ''),
+            'care' => !empty($l['care']), 'fwd' => (string)($l['fwd'] ?? ''), 'status' => (string)($l['status'] ?? ''), 'status2' => (string)($l['status2'] ?? ''), 'secs' => (int)($l['secs'] ?? 0), 'rec' => (int)($l['rec'] ?? 0), 'note' => (string)($l['note'] ?? '')];
+    }
+    out(['ok' => true, 'on' => (bool)$d['on'], 'calls' => $rows]);
+}
 // Vobiz reports how the connected call ended (answered, busy, no answer).
 if ($action === 'mask_done') {
     $s = settings();

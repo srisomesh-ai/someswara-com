@@ -473,13 +473,9 @@ textarea{font:inherit;color:var(--text);width:100%;padding:12px;border-radius:8p
         <h2>5. Pairs</h2>
         <div id="mk-pairs" class="stack" style="gap:8px"></div>
       </div>
-      <div class="card stack" style="gap:12px">
+      <div class="card stack" style="gap:8px">
         <h2>6. Latest masked calls</h2>
-        <div class="hint">Both voices are recorded. A recording appears here a minute or two after the call ends and is kept for 30 days.</div>
-        <div class="scroll"><table id="mk-table" style="min-width:860px">
-          <thead><tr><th scope="col">Date &amp; time</th><th scope="col">Caller</th><th scope="col">Technician</th><th scope="col">Customer</th><th scope="col">Route</th><th scope="col">Result</th><th scope="col">Duration</th><th scope="col">Recording</th></tr></thead>
-          <tbody id="mk-log"></tbody>
-        </table></div>
+        <div class="hint14">The list of calls and their recordings is now in TaskManager, under <b>Masked calls</b> (admin only). Both voices are recorded and kept for 30 days.</div>
       </div>
     </div>
 
@@ -1401,38 +1397,6 @@ function renderMask(d) {
     const x = document.createElement('button'); x.type = 'button'; x.className = 'btn'; x.textContent = 'Remove';
     x.addEventListener('click', async () => { try { renderMask(await api('mask_remove', { id: p.id })); } catch (err) { toast(err.message); } });
     row.append(t, x); box.appendChild(row);
-  }
-  const lg = $('mk-log'); lg.textContent = '';
-  const cell = (tr, text) => { const td = document.createElement('td'); td.style.cssText = 'border:1px solid var(--line);vertical-align:middle;white-space:nowrap'; if (text !== undefined) td.textContent = text; tr.appendChild(td); return td; };
-  if (!d.log.length) { const tr = document.createElement('tr'); const td = cell(tr, 'No masked calls yet.'); td.colSpan = 8; td.style.color = 'var(--muted)'; lg.appendChild(tr); }
-  const said = { connecting: 'Connecting', completed: 'Talked', busy: 'Busy', 'no-answer': 'Not answered', timeout: 'Not answered', failed: 'Could not connect', cancel: 'Caller cut the call', ended: 'Ended' };
-  for (const l of d.log) {
-    const tr = document.createElement('tr');
-    cell(tr, new Date(l.at * 1000).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }));
-    cell(tr, l.who === 'technician' ? 'Technician' : 'Customer');
-    cell(tr, (l.tech_name ? l.tech_name + ' · ' : '') + (l.tech_no || '–'));
-    cell(tr, l.cust_no || '–');
-    cell(tr, l.care ? 'Customer Care' + (l.fwd !== '' ? ' → key ' + l.fwd : '') : 'Direct');
-    const ai = l.care && l.fwd === '' && l.status !== 'completed' && l.status !== 'connecting' && l.status !== 'forwarded';
-    const st = l.fwd !== '' ? (l.status2 || 'connecting') : l.status;
-    const res = ai ? 'AI answered' : (said[st] || st);
-    const pill = document.createElement('span'); pill.className = 'pill' + (res === 'Talked' ? ' good' : (res === 'AI answered' || res === 'Connecting' ? '' : ' bad')); pill.textContent = res;
-    cell(tr).appendChild(pill);
-    cell(tr, l.secs > 0 ? Math.floor(l.secs / 60) + ':' + String(l.secs % 60).padStart(2, '0') : '–');
-    const rc = cell(tr);
-    lg.appendChild(tr);
-    if (l.rec === 1) {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = '▶ Play'; rc.appendChild(b);
-      b.addEventListener('click', () => {   // the player opens in its own row under this call; pressing again closes it
-        const next = tr.nextSibling;
-        if (next && next.dataset && next.dataset.player) { next.remove(); b.textContent = '▶ Play'; return; }
-        const pr = document.createElement('tr'); pr.dataset.player = '1';
-        const td = cell(pr); td.colSpan = 8;
-        const a = document.createElement('audio'); a.controls = true; a.autoplay = true; a.style.cssText = 'display:block;width:100%;max-width:520px';
-        a.src = 'api.php?action=mask_audio&id=' + encodeURIComponent(l.id);
-        td.appendChild(a); tr.after(pr); b.textContent = 'Close';
-      });
-    } else rc.textContent = l.rec === -1 ? 'Could not be copied' : '–';
   }
 }
 async function loadMask() { try { renderMask(await api('mask_get')); } catch (err) { toast(err.message); } }
