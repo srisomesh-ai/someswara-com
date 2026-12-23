@@ -680,6 +680,9 @@ function hs_set(array $change): void { $s = settings(); $s['hs'] = $change + (ar
 // 2 service provider. The call then rings the team phone for that language; if nobody picks up, she answers.
 const HSM_KEYS = ['1' => 'te', '2' => 'hi', '3' => 'en'];
 const HSM_NAMES = ['te' => 'Telugu', 'hi' => 'Hindi', 'en' => 'English'];
+// Keys for languages with no team phone: she (the AI agent) answers these calls straight away.
+const HSM_AI = ['4' => 'ta', '5' => 'ml', '6' => 'kn', '7' => 'mr', '8' => 'bn', '9' => 'other'];
+const HSM_AI_NAMES = ['ta' => 'Tamil', 'ml' => 'Malayalam', 'kn' => 'Kannada', 'mr' => 'Marathi', 'bn' => 'Bengali', 'other' => 'Other language'];
 const HSM_RING = 25;   // seconds the team phone rings before she answers
 // Every sentence of the menu: [language it is spoken in, words]. Each is made once, in her voice, and kept as a file.
 const HSM_SAY = [
@@ -687,6 +690,12 @@ const HSM_SAY = [
     'lang_te' => ['te', 'తెలుగు కోసం 1 నొక్కండి.'],
     'lang_hi' => ['hi', 'हिंदी के लिए 2 दबाएं.'],
     'lang_en' => ['en', 'For English, press 3.'],
+    'lang_ta' => ['ta', 'தமிழுக்கு 4 அழுத்தவும்.'],
+    'lang_ml' => ['ml', 'മലയാളത്തിന് 5 അമർത്തുക.'],
+    'lang_kn' => ['kn', 'ಕನ್ನಡಕ್ಕಾಗಿ 6 ಒತ್ತಿ.'],
+    'lang_mr' => ['mr', 'मराठीसाठी 7 दाबा.'],
+    'lang_bn' => ['bn', 'বাংলার জন্য 8 টিপুন.'],
+    'lang_other' => ['en', 'For other languages, press 9.'],
     'who_te' => ['te', 'మీరు customer అయితే 1 నొక్కండి. Service provider అయితే 2 నొక్కండి.'],
     'who_hi' => ['hi', 'अगर आप customer हैं तो 1 दबाएं. Service provider हैं तो 2 दबाएं.'],
     'who_en' => ['en', 'If you are a customer, press 1. If you are a service provider, press 2.'],
@@ -729,7 +738,7 @@ function hsm_view(): array {
     $d = hsm_data(); $ready = 0;
     foreach (HSM_SAY as $id => $x) if (hsm_file($id)) $ready++;
     $log = [];
-    foreach (array_reverse(array_slice($d['log'], -40)) as $l) $log[] = ['at' => date('d M, g:i a', (int)($l['at'] ?? 0)), 'from' => (string)($l['from'] ?? ''), 'lang' => HSM_NAMES[$l['lang'] ?? ''] ?? '', 'who' => ($l['who'] ?? '') === 'p' ? 'Provider' : (($l['who'] ?? '') === 'c' ? 'Customer' : ''), 'status' => (string)($l['status'] ?? '')];
+    foreach (array_reverse(array_slice($d['log'], -40)) as $l) $log[] = ['at' => date('d M, g:i a', (int)($l['at'] ?? 0)), 'from' => (string)($l['from'] ?? ''), 'lang' => (HSM_NAMES + HSM_AI_NAMES)[$l['lang'] ?? ''] ?? '', 'who' => ($l['who'] ?? '') === 'p' ? 'Provider' : (($l['who'] ?? '') === 'c' ? 'Customer' : ''), 'status' => (string)($l['status'] ?? '')];
     return ['on' => !empty($d['on']), 'tell' => !empty($d['tell']), 'nums' => $d['nums'], 'ready' => $ready === count(HSM_SAY), 'ring' => HSM_RING, 'log' => $log];
 }
 

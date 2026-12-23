@@ -113,7 +113,8 @@ if ($action === 'hsm') {
         . '<Redirect method="POST">' . $x(hsm_url($next, $q + $keep + ['none' => 1])) . '</Redirect>';   // no key pressed: the same step decides what comes next
     $try = (int)($_GET['try'] ?? 1);
     $digit = empty($_GET['none']) ? substr(preg_replace('~\D~', '', (string)($in['digits'] ?? '')), 0, 1) : '';
-    $askLang = fn(int $t) => $ask('2', ['try' => $t], ($t === 1 ? $play('welcome') : '') . $play('lang_te') . $play('lang_hi') . $play('lang_en'));
+    $langs = ''; foreach (['te', 'hi', 'en', 'ta', 'ml', 'kn', 'mr', 'bn', 'other'] as $l0) $langs .= $play('lang_' . $l0);
+    $askLang = fn(int $t) => str_replace('executionTimeout="8"', 'executionTimeout="30"', $ask('2', ['try' => $t], ($t === 1 ? $play('welcome') : '') . $langs));   // nine choices take longer to hear
     $askWho = fn(string $l, int $t) => $ask('3', ['lang' => $l, 'try' => $t], $play('who_' . $l));
     $connect = function (string $l, string $w) use ($x, $send, $note, &$keep) {
         $d = hsm_data(); $num = (string)$d['nums'][$l];
@@ -135,6 +136,10 @@ if ($action === 'hsm') {
     }
     if ($step === '2') {
         if (isset(HSM_KEYS[$digit])) { $note(['lang' => HSM_KEYS[$digit]]); $send($askWho(HSM_KEYS[$digit], 1)); }
+        if (isset(HSM_AI[$digit])) {   // a language with no team phone: she answers straight away
+            $note(['lang' => HSM_AI[$digit], 'status' => 'she answered']);
+            $send('<Redirect method="POST">' . $x(dirname(VOBIZ_URL) . '/care?' . http_build_query(['key' => (string)hs()['phone_key'], 'from' => $keep['from'], 'to' => $keep['to'], 'call' => $keep['call'], 'DialStatus' => 'no-answer'])) . '</Redirect>');
+        }
         if ($try < 2) $send($askLang(2));
         $connect('te', 'c');   // nothing usable pressed twice: Telugu phone, as a customer
     }
