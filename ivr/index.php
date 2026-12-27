@@ -174,6 +174,7 @@ textarea{font:inherit;color:var(--text);width:100%;padding:12px;border-radius:8p
       <button type="button" data-view="training">Training</button>
       <button type="button" data-biz="hs" class="hide" data-view="know">What she knows</button>
       <button type="button" data-biz="hs" class="hide" data-view="menu">Call menu</button>
+      <button type="button" data-biz="hs" class="hide" data-view="hsx">Masked calls (test)</button>
       <button type="button" data-biz="bgt" data-view="products">Products and prices</button>
       <button type="button" data-view="settings">Voice and language</button>
       <button type="button" data-view="phone">Phone line</button>
@@ -403,6 +404,36 @@ textarea{font:inherit;color:var(--text);width:100%;padding:12px;border-radius:8p
     </div>
 
     <!-- Masked calls -->
+    <div id="view-hsx" class="hide" style="display:flex;flex-direction:column;gap:20px">
+      <div class="head"><div><h1>Masked calls (test)</h1><div class="sub">Try calls between a customer and a provider through the Hamara Service line, before anything changes in the app.</div></div></div>
+      <div class="card stack" style="gap:12px">
+        <div class="thead" style="flex-wrap:wrap"><h2>1. Test</h2><span class="pill" id="hx-state">Off</span></div>
+        <div class="hint14">On: a call to the Hamara Service line from a number in a pair below skips the menu and rings the other number of that pair. Both phones show only the line's number. Everyone else gets the menu or her, as now. After turning on or off, allow one minute before testing.</div>
+        <div class="inline"><button type="button" class="btn-save" id="hx-on">Turn on</button><button type="button" class="btn" id="hx-off">Turn off</button></div>
+      </div>
+      <form class="card stack" id="hx-form" style="gap:14px">
+        <h2>2. Add a test pair</h2>
+        <div class="hint14">Use two phones you have with you. Do not use the phone that Customer Care (83411 66708) forwards from.</div>
+        <div class="row">
+          <div class="field" style="flex:1 1 180px"><label for="hx-prov">Provider mobile</label><input id="hx-prov" type="tel" inputmode="numeric" maxlength="14" placeholder="10 digits" autocomplete="off" required></div>
+          <div class="field" style="flex:1 1 180px"><label for="hx-cust">Customer mobile</label><input id="hx-cust" type="tel" inputmode="numeric" maxlength="14" placeholder="10 digits" autocomplete="off" required></div>
+          <div class="field" style="flex:2 1 220px"><label for="hx-note">Note (optional)</label><input id="hx-note" type="text" maxlength="60" placeholder="For example: test booking 1" autocomplete="off"></div>
+        </div>
+        <div><button type="submit" class="btn-save">Add pair</button></div>
+      </form>
+      <div class="card stack" style="gap:10px">
+        <h2>3. Pairs</h2>
+        <div id="hx-pairs" class="stack" style="gap:8px"></div>
+      </div>
+      <div class="card stack" style="gap:10px">
+        <div class="thead" style="flex-wrap:wrap"><h2>4. Test calls</h2><button type="button" class="btn" id="hx-refresh">Refresh</button></div>
+        <div class="hint14">Both voices are recorded and kept for 30 days. A recording appears a little after the call ends; press Refresh.</div>
+        <div class="scroll"><table style="min-width:820px">
+          <thead><tr><th scope="col">Date &amp; time</th><th scope="col">Caller</th><th scope="col">Provider</th><th scope="col">Customer</th><th scope="col">Note</th><th scope="col">Result</th><th scope="col">Duration</th><th scope="col">Recording</th><th scope="col">Delete</th></tr></thead>
+          <tbody id="hx-log"></tbody>
+        </table></div>
+      </div>
+    </div>
     <div id="view-menu" class="hide" style="display:flex;flex-direction:column;gap:20px">
       <div class="head"><div><h1>Call menu</h1><div class="sub">Callers choose a language, then customer or service provider, and are connected to your team's phone.</div></div></div>
       <div class="card stack" style="gap:12px">
@@ -712,7 +743,7 @@ $('logout').addEventListener('click', async () => { await endCall(); await api('
 
 // ---------- views ----------
 function show(view) {
-  for (const v of ['overview', 'history', 'settings', 'training', 'know', 'products', 'phone', 'gps', 'areas', 'out', 'mask', 'menu', 'soon']) $('view-' + v).classList.toggle('hide', v !== view);
+  for (const v of ['overview', 'history', 'settings', 'training', 'know', 'products', 'phone', 'gps', 'areas', 'out', 'mask', 'menu', 'hsx', 'soon']) $('view-' + v).classList.toggle('hide', v !== view);
 }
 document.querySelectorAll('.nav button').forEach((b) => b.addEventListener('click', () => {
   document.querySelectorAll('.nav button').forEach((x) => x.classList.remove('on'));
@@ -727,6 +758,7 @@ document.querySelectorAll('.nav button').forEach((b) => b.addEventListener('clic
   if (b.dataset.view === 'out') loadOut();
   if (b.dataset.view === 'mask') loadMask();
   if (b.dataset.view === 'menu') loadMenu();
+  if (b.dataset.view === 'hsx') loadHsx();
   if (b.dataset.view === 'soon') {
     $('soon-title').textContent = b.dataset.name;
     $('soon-text').textContent = b.dataset.name + ' is step ' + b.dataset.step + ' of the build. It is not built yet.';
@@ -1350,6 +1382,59 @@ function renderAreas(d) {
   });
   $('sa-km').value = d.km; $('sa-out').value = d.outside;
 }
+// ---------- Hamara Service masked calls (test) ----------
+function renderHsx(d) {
+  const n10 = (n) => String(n || '').replace(/^(\d{5})(\d{5})$/, '$1 $2');
+  $('hx-state').textContent = d.on ? 'On' : 'Off'; $('hx-state').className = 'pill' + (d.on ? ' good' : '');
+  const pb = $('hx-pairs'); pb.textContent = '';
+  if (!d.pairs.length) pb.appendChild(el('div', 'hint14', 'No pairs yet. Add one above.'));
+  d.pairs.forEach((p) => {
+    const row = el('div', 'inline'); row.style.justifyContent = 'space-between';
+    row.appendChild(el('div', 'hint14', 'Provider ' + n10(p.prov) + '  ⇄  Customer ' + n10(p.cust) + (p.note ? '  ·  ' + p.note : '')));
+    const b = el('button', 'btn', 'Remove'); b.type = 'button';
+    b.addEventListener('click', async () => { try { renderHsx(await api('hsx_remove', { id: p.id })); } catch (err) { toast(err.message); } });
+    row.appendChild(b); pb.appendChild(row);
+  });
+  const lg = $('hx-log'); lg.textContent = '';
+  const cell = (tr, text) => { const td = document.createElement('td'); td.style.cssText = 'border:1px solid var(--line);vertical-align:middle;white-space:nowrap'; if (text !== undefined) td.textContent = text; tr.appendChild(td); return td; };
+  if (!d.log.length) { const tr = document.createElement('tr'); const td = cell(tr, 'No test calls yet.'); td.colSpan = 9; td.style.color = 'var(--muted)'; lg.appendChild(tr); }
+  const said = { connecting: 'Connecting', completed: 'Talked', busy: 'Busy', 'no-answer': 'Not answered', timeout: 'Not answered', failed: 'Could not connect', cancel: 'Caller cut the call', ended: 'Ended' };
+  for (const l of d.log) {
+    const tr = document.createElement('tr');
+    cell(tr, new Date(l.at * 1000).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }));
+    cell(tr, l.who === 'provider' ? 'Provider' : 'Customer');
+    cell(tr, n10(l.prov)); cell(tr, n10(l.cust)); cell(tr, l.note || '–');
+    const res = said[l.status] || l.status || '–';
+    const pill = document.createElement('span'); pill.className = 'pill' + (res === 'Talked' ? ' good' : (res === 'Connecting' ? '' : ' bad')); pill.textContent = res;
+    cell(tr).appendChild(pill);
+    cell(tr, l.secs > 0 ? Math.floor(l.secs / 60) + ':' + String(l.secs % 60).padStart(2, '0') : '–');
+    const rc = cell(tr);
+    lg.appendChild(tr);
+    if (l.rec === 1) {
+      const b = el('button', 'btn', '▶ Play'); b.type = 'button'; rc.appendChild(b);
+      b.addEventListener('click', () => {
+        const next = tr.nextSibling;
+        if (next && next.dataset && next.dataset.player) { next.remove(); b.textContent = '▶ Play'; return; }
+        const pr = document.createElement('tr'); pr.dataset.player = '1';
+        const td = cell(pr); td.colSpan = 9;
+        const a = document.createElement('audio'); a.controls = true; a.autoplay = true; a.style.cssText = 'display:block;width:100%;max-width:520px';
+        a.src = 'api.php?action=hsx_audio&biz=hs&id=' + encodeURIComponent(l.id);
+        td.appendChild(a); tr.after(pr); b.textContent = 'Close';
+      });
+    } else rc.textContent = l.rec === -1 ? 'Could not be copied' : '–';
+    const del = el('button', 'btn', 'Delete'); del.type = 'button';
+    del.addEventListener('click', async () => { if (!confirm('Delete this test call and its recording?')) return; try { renderHsx(await api('hsx_del', { id: l.id })); } catch (err) { toast(err.message); } });
+    cell(tr).appendChild(del);
+  }
+}
+async function loadHsx() { try { renderHsx(await api('hsx_get')); } catch (err) { toast(err.message); } }
+$('hx-on').addEventListener('click', async () => { try { renderHsx(await api('hsx_save', { on: 1 })); toast('Masked calls test is on.'); } catch (err) { toast(err.message); } });
+$('hx-off').addEventListener('click', async () => { try { renderHsx(await api('hsx_save', { on: '' })); toast('Masked calls test is off.'); } catch (err) { toast(err.message); } });
+$('hx-refresh').addEventListener('click', loadHsx);
+$('hx-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  try { renderHsx(await api('hsx_add', { prov: $('hx-prov').value, cust: $('hx-cust').value, note: $('hx-note').value })); $('hx-prov').value = ''; $('hx-cust').value = ''; $('hx-note').value = ''; toast('Pair added.'); } catch (err) { toast(err.message); }
+});
 // ---------- Hamara Service call menu ----------
 function renderMenu(d) {
   $('hm-state').textContent = d.on ? 'On' : 'Off'; $('hm-state').className = 'pill' + (d.on ? ' good' : '');

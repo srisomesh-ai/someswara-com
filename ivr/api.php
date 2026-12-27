@@ -16,7 +16,7 @@ function fail(string $msg, int $code = 400): void { out(['error' => $msg], $code
 
 // Anything that changes data must be a POST sent by this page (custom header blocks cross-site forms).
 $writes = ['setup', 'login', 'logout', 'save_settings', 'call_start', 'call_turn', 'call_text', 'call_end', 'call_flag',
-    'training_save', 'correction_save', 'correction_ignore', 'live_token', 'phone_save', 'phone_newkey', 'train_save', 'product_save', 'product_remove', 'product_notes', 'gps_save', 'rec_token', 'areas_key', 'out_auth', 'out_test', 'mask_save', 'mask_add', 'mask_remove', 'mask_care', 'mask_ext', 'hsm_save', 'hsm_nums', 'hsm_tell', 'mask_music_save', 'areas_save', 'area_tech_add', 'area_tech_remove'];
+    'training_save', 'correction_save', 'correction_ignore', 'live_token', 'phone_save', 'phone_newkey', 'train_save', 'product_save', 'product_remove', 'product_notes', 'gps_save', 'rec_token', 'areas_key', 'out_auth', 'out_test', 'mask_save', 'mask_add', 'mask_remove', 'mask_care', 'mask_ext', 'hsm_save', 'hsm_nums', 'hsm_tell', 'hsx_save', 'hsx_add', 'hsx_remove', 'hsx_del', 'mask_music_save', 'areas_save', 'area_tech_add', 'area_tech_remove'];
 if (in_array($action, $writes, true)) {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || ($_SERVER['HTTP_X_IVR'] ?? '') !== '1') fail('Bad request.', 400);
 }
@@ -70,6 +70,64 @@ if ($action === 'rec_check') {
 
 // A real phone call has reached the live call server. The secret key in the address Exotel was given is the pass.
 if ($action === 'out_tick') out(['said' => out_tick()]);
+
+// Hamara Service masked calls (test): one step of a call between a customer and a provider, asked for by Vobiz.
+if ($action === 'hsx') {
+    $hk = (string)(hs()['phone_key'] ?? '');
+    if ($hk === '' || !hash_equals($hk, (string)($_GET['key'] ?? ''))) fail('Bad key.', 403);
+    $step = (string)($_GET['step'] ?? '');
+    if ($step === 'audio') {
+        $f = ($_GET['f'] ?? '') === 'music' ? (is_file(__DIR__ . '/hold.mp3') ? ['path' => __DIR__ . '/hold.mp3', 'mime' => 'audio/mpeg'] : null) : hsx_file((string)($_GET['f'] ?? ''));
+        if (!$f) fail('Not here.', 404);
+        header('Content-Type: ' . $f['mime']); header('Content-Length: ' . filesize($f['path'])); header('Cache-Control: public, max-age=86400');
+        readfile($f['path']); exit;
+    }
+    $x = fn(string $v) => htmlspecialchars($v, ENT_QUOTES | ENT_XML1);
+    $play = function (string $id) use ($x) { $f = $id === 'music' ? (is_file(__DIR__ . '/hold.mp3') ? ['ext' => 'mp3'] : null) : hsx_file($id); return $f ? '<Play>' . $x(hsx_url('audio', ['f' => $id, 'n' => 'a.' . $f['ext']])) . '</Play>' : ''; };
+    $send = function (string $xml) { header('Content-Type: application/xml'); echo '<?xml version="1.0" encoding="UTF-8"?><Response>' . $xml . '</Response>'; exit; };
+    $in = array_change_key_case($_POST + $_GET, CASE_LOWER);
+    $id = preg_replace('~[^a-f0-9]~', '', (string)($_GET['id'] ?? ''));
+    $set = function (string $id, array $change) { $d = hsx_data(); foreach ($d['log'] as &$l) if (($l['id'] ?? '') === $id) $l = $change + $l; unset($l); write_json('hsmask.json', $d); };
+    if ($step === 'music') { $w = ($_GET['w'] ?? '') === 'to_cust' ? 'to_cust' : 'to_prov'; $send(str_repeat($play($w) . $play('music'), 2)); }
+    if ($step === 'call') {
+        $from = phone_digits($_GET['from'] ?? ''); $to = phone_digits($_GET['to'] ?? '');
+        $m = hsx_find($from);
+        if (!$m || empty(hsx_data()['on'])) $send('<Hangup/>');
+        $id = bin2hex(random_bytes(6)); $w = $m['who'] === 'customer' ? 'to_prov' : 'to_cust';
+        $d = hsx_data();
+        $d['log'][] = ['id' => $id, 'at' => time(), 'who' => $m['who'], 'prov' => (string)$m['pair']['prov'], 'cust' => (string)$m['pair']['cust'], 'note' => (string)($m['pair']['note'] ?? ''), 'status' => 'connecting', 'call' => clean_line((string)($_GET['call'] ?? ''), 80)];
+        $d['log'] = array_slice($d['log'], -300);
+        write_json('hsmask.json', $d);
+        hsx_file($w, true); hsx_file('noans', true);   // made once, the first time they are needed
+        $send('<Record recordSession="true" maxLength="1800" playBeep="false" fileFormat="mp3" redirect="false" callbackUrl="' . $x(hsx_url('rec', ['id' => $id])) . '" callbackMethod="POST"/>'
+            . '<Dial callerId="' . $x($to !== '' ? '+91' . $to : OUT_FROM) . '" timeout="40" timeLimit="1800"' . (hsx_file($w) ? ' dialMusic="' . $x(hsx_url('music', ['w' => $w])) . '"' : '')
+            . ' action="' . $x(hsx_url('done', ['id' => $id])) . '" method="POST" redirect="true"><Number>+91' . $m['to'] . '</Number></Dial><Hangup/>');
+    }
+    if ($step === 'done') {   // the other phone stopped ringing, or the talk is over
+        $st = strtolower(clean_line((string)($in['dialstatus'] ?? ''), 20)) ?: 'ended';
+        if ($id !== '') $set($id, ['status' => $st]);
+        $send(($st === 'completed' ? '' : $play('noans')) . '<Hangup/>');
+    }
+    if ($step === 'rec') {   // Vobiz says the recording is ready: copy it here (kept 30 days)
+        $url = (string)($in['recordurl'] ?? ($in['recordfile'] ?? ''));
+        if ($id === '' || !preg_match('~^https://~', $url)) out(['ok' => false]);
+        $dir = DATA_DIR . '/hsrec';
+        if (!is_dir($dir)) @mkdir($dir, 0700, true);
+        foreach (glob($dir . '/*.mp3') ?: [] as $old) if (filemtime($old) < time() - 30 * 86400) @unlink($old);
+        $saved = false; [$vid, $vtok] = vobiz_auth();
+        $tries = [[]];   // first as a plain link; the Vobiz pass is sent only to Vobiz's own servers
+        if (preg_match('~(^|\.)vobiz\.ai$~i', (string)parse_url($url, PHP_URL_HOST)) && $vid !== '') $tries[] = ['X-Auth-ID: ' . $vid, 'X-Auth-Token: ' . $vtok];
+        foreach ($tries as $hdr) {
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => true, CURLOPT_TIMEOUT => 40, CURLOPT_HTTPHEADER => $hdr, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS]);
+            $bin = curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+            if ($code === 200 && is_string($bin) && strlen($bin) > 2000 && strlen($bin) < 40 * 1024 * 1024 && $bin[0] !== '<' && $bin[0] !== '{') { $saved = file_put_contents("$dir/$id.mp3", $bin) !== false; break; }
+        }
+        $set($id, ['rec' => $saved ? 1 : -1, 'secs' => (int)round((float)($in['recordingduration'] ?? 0))]);
+        out(['ok' => $saved]);
+    }
+    $send('<Hangup/>');
+}
 
 // Hamara Service call menu: one step of the call, asked for by Vobiz. Answers with instructions (XML) or a sound file.
 if ($action === 'hsm') {
@@ -161,7 +219,10 @@ if ($action === 'mask_find') {
     // The Hamara Service line: when its call menu is on, the call starts with the menu instead of her.
     $hk = (string)(hs()['phone_key'] ?? '');
     if ($hk !== '' && hash_equals($hk, (string)($_POST['key'] ?? ''))) {
-        if (empty(hsm_data()['on'])) out(['to' => '', 'any' => false]);
+        // Masked calls test: a caller who is in a pair skips the menu and rings the other number of the pair.
+        $hx = !empty(hsx_data()['on']);
+        if ($hx && hsx_find(phone_digits($_POST['from'] ?? ''))) out(['to' => '', 'any' => true, 'menu' => hsx_url('call', ['from' => phone_digits($_POST['from'] ?? ''), 'to' => phone_digits($_POST['to'] ?? ''), 'call' => clean_line((string)($_POST['call'] ?? ''), 80)])]);
+        if (empty(hsm_data()['on'])) out(['to' => '', 'any' => $hx]);
         out(['to' => '', 'any' => true, 'menu' => hsm_url('1', ['from' => phone_digits($_POST['from'] ?? ''), 'to' => phone_digits($_POST['to'] ?? ''), 'call' => clean_line((string)($_POST['call'] ?? ''), 80)])]);
     }
     $s = settings();
@@ -935,6 +996,48 @@ case 'out_get':
 
 case 'mask_get':
     out(mask_view());
+
+case 'hsx_get':
+    out(hsx_view());
+case 'hsx_save': {   // masked calls test on or off
+    $on = !empty($_POST['on']);
+    if ($on && (string)(hs()['phone_key'] ?? '') === '') fail('First set up the Hamara Service phone line on the Phone line page.');
+    $d = hsx_data(); $d['on'] = $on; write_json('hsmask.json', $d);
+    out(hsx_view());
+}
+case 'hsx_add': {
+    $pv = phone_digits($_POST['prov'] ?? ''); $cu = phone_digits($_POST['cust'] ?? '');
+    if (!preg_match('~^[6-9]\d{9}$~', $pv)) fail('Provider mobile: type a 10 digit mobile number.');
+    if (!preg_match('~^[6-9]\d{9}$~', $cu)) fail('Customer mobile: type a 10 digit mobile number.');
+    if ($pv === $cu) fail('The provider and the customer must be two different numbers.');
+    $d = hsx_data();
+    $d['pairs'] = array_values(array_filter($d['pairs'], fn($p) => !(($p['prov'] ?? '') === $pv && ($p['cust'] ?? '') === $cu)));
+    $d['pairs'][] = ['id' => bin2hex(random_bytes(5)), 'prov' => $pv, 'cust' => $cu, 'note' => clean_line((string)($_POST['note'] ?? ''), 60), 'at' => time()];
+    $d['pairs'] = array_slice($d['pairs'], -50);
+    write_json('hsmask.json', $d);
+    out(hsx_view());
+}
+case 'hsx_remove': {
+    $id = (string)($_POST['id'] ?? ''); $d = hsx_data();
+    $d['pairs'] = array_values(array_filter($d['pairs'], fn($p) => ($p['id'] ?? '') !== $id));
+    write_json('hsmask.json', $d);
+    out(hsx_view());
+}
+case 'hsx_del': {   // remove one call and its recording
+    $id = preg_replace('~[^a-f0-9]~', '', (string)($_POST['id'] ?? '')); $d = hsx_data();
+    $d['log'] = array_values(array_filter($d['log'], fn($l) => ($l['id'] ?? '') !== $id));
+    write_json('hsmask.json', $d);
+    if ($id !== '') @unlink(DATA_DIR . "/hsrec/$id.mp3");
+    out(hsx_view());
+}
+case 'hsx_audio': {   // play one recording (logged-in owner only)
+    $id = preg_replace('~[^a-f0-9]~', '', (string)($_GET['id'] ?? ''));
+    $f = DATA_DIR . "/hsrec/$id.mp3";
+    if ($id === '' || !is_file($f)) fail('This recording is not here any more.', 404);
+    header('Content-Type: audio/mpeg'); header('Content-Length: ' . filesize($f)); header('Cache-Control: private, max-age=3600');
+    readfile($f);
+    exit;
+}
 
 case 'hsm_get':
     out(hsm_view());

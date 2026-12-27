@@ -684,6 +684,52 @@ function hs(): array {
 }
 function hs_set(array $change): void { $s = settings(); $s['hs'] = $change + (array)($s['hs'] ?? []); write_json('settings.json', $s); }
 
+// ---------- Hamara Service: masked calls between customer and provider (TEST version) ----------
+// Pairs are typed by the owner on the dashboard (Hamara Service > Masked calls test). A call to the Hamara Service line
+// from a number in a pair skips the menu and rings the other number of the pair; both see only the line's number.
+// Nothing in the Hamara Service app or website uses this yet.
+const HSX_SAY = [
+    'to_prov' => 'మిమ్మల్ని మీ service provider కి connect చేస్తున్నాము. దయచేసి line లో ఉండండి.',   // heard by the customer
+    'to_cust' => 'మిమ్మల్ని customer కి connect చేస్తున్నాము. దయచేసి line లో ఉండండి.',                // heard by the provider
+    'noans' => 'వారు call తీయడం లేదు. దయచేసి కొద్దిసేపటి తర్వాత మళ్ళీ ప్రయత్నించండి.',
+];
+function hsx_data(): array {
+    $d = read_json('hsmask.json', []);
+    if (!is_array($d)) $d = [];
+    return $d + ['on' => false, 'pairs' => [], 'log' => []];
+}
+// Who a caller should reach: the newest pair that holds their number. null when they are in no pair.
+function hsx_find(string $from): ?array {
+    if (!preg_match('~^[6-9]\d{9}$~', $from)) return null;
+    foreach (array_reverse(hsx_data()['pairs']) as $p) {
+        if (($p['prov'] ?? '') === $from) return ['who' => 'provider', 'to' => (string)$p['cust'], 'pair' => $p];
+        if (($p['cust'] ?? '') === $from) return ['who' => 'customer', 'to' => (string)$p['prov'], 'pair' => $p];
+    }
+    return null;
+}
+function hsx_file(string $id, bool $make = false): ?array {
+    if (!isset(HSX_SAY[$id])) return null;
+    $voice = HS_FAST['te'] ?? HS_VOICE;
+    $base = DATA_DIR . '/hsx_' . $id . '_' . substr(md5(HSX_SAY[$id] . '|' . $voice), 0, 10);
+    foreach (['mp3' => 'audio/mpeg', 'wav' => 'audio/wav'] as $ext => $mime) if (is_file("$base.$ext")) return ['path' => "$base.$ext", 'mime' => $mime, 'ext' => $ext];
+    if (!$make || sarvam_key() === '') return null;
+    $t = sarvam_tts(HSX_SAY[$id], $voice, 'te', HS_LANGS['te']['code'], 1.0);
+    $bin = isset($t['audio']) ? base64_decode((string)$t['audio'], true) : false;
+    if ($bin === false || strlen($bin) < 1000) return null;
+    $ext = substr($bin, 0, 4) === 'RIFF' ? 'wav' : 'mp3';
+    if (file_put_contents("$base.$ext", $bin) === false) return null;
+    return ['path' => "$base.$ext", 'mime' => $ext === 'wav' ? 'audio/wav' : 'audio/mpeg', 'ext' => $ext];
+}
+function hsx_url(string $step, array $q = []): string {
+    return 'https://' . ($_SERVER['HTTP_HOST'] ?? 'someswara.com') . strtok((string)($_SERVER['REQUEST_URI'] ?? '/ivr/api.php'), '?') . '?' . http_build_query(['action' => 'hsx', 'step' => $step, 'key' => (string)(hs()['phone_key'] ?? '')] + $q);
+}
+function hsx_view(): array {
+    $d = hsx_data(); $log = [];
+    foreach (array_reverse(array_slice($d['log'], -60)) as $l) $log[] = ['id' => (string)($l['id'] ?? ''), 'at' => (int)($l['at'] ?? 0), 'who' => (string)($l['who'] ?? ''), 'prov' => (string)($l['prov'] ?? ''), 'cust' => (string)($l['cust'] ?? ''),
+        'note' => (string)($l['note'] ?? ''), 'status' => (string)($l['status'] ?? ''), 'secs' => (int)($l['secs'] ?? 0), 'rec' => (int)($l['rec'] ?? 0)];
+    return ['on' => !empty($d['on']), 'pairs' => array_reverse($d['pairs']), 'log' => $log];
+}
+
 // ---------- Hamara Service: call menu ----------
 // A caller on the Hamara Service line first presses keys: language (1 Telugu, 2 Hindi, 3 English), then 1 customer or
 // 2 service provider. The call then rings the team phone for that language; if nobody picks up, she answers.
