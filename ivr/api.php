@@ -85,12 +85,15 @@ if (in_array($action, ['hsx_list', 'hsx_rec_get', 'hsx_remove_call'], true)) {
         readfile($f); exit;
     }
     $d = hsx_data();
-    if ($action === 'hsx_remove_call') {
-        if ($id === '') fail('Which call?');
-        $d['log'] = array_values(array_filter($d['log'], fn($l) => ($l['id'] ?? '') !== $id));
+    if ($action === 'hsx_remove_call') {   // one call (id), or every call of the given bookings (bk: ids separated by commas)
+        $bks = array_values(array_filter(array_map(fn($v) => clean_line(trim($v), 40), explode(',', (string)($_POST['bk'] ?? ''))), fn($v) => $v !== ''));
+        if ($id === '' && !$bks) fail('Which call?');
+        $gone = [];
+        foreach ($d['log'] as $l) if (($id !== '' && ($l['id'] ?? '') === $id) || ($bks && in_array((string)($l['bk'] ?? ''), $bks, true))) $gone[] = (string)($l['id'] ?? '');
+        $d['log'] = array_values(array_filter($d['log'], fn($l) => !in_array((string)($l['id'] ?? ''), $gone, true)));
         write_json('hsmask.json', $d);
-        @unlink(DATA_DIR . "/hsrec/$id.mp3");
-        out(['ok' => true]);
+        foreach ($gone as $g) { $g = preg_replace('~[^a-f0-9]~', '', $g); if ($g !== '') @unlink(DATA_DIR . "/hsrec/$g.mp3"); }
+        out(['ok' => true, 'removed' => count($gone)]);
     }
     $rows = [];   // only calls that belong to a booking (test calls stay on this dashboard)
     foreach (array_reverse($d['log']) as $l) if (($l['bk'] ?? '') !== '') $rows[] = ['id' => (string)$l['id'], 'bk' => (string)$l['bk'], 'at' => (int)($l['at'] ?? 0), 'who' => (string)($l['who'] ?? ''),

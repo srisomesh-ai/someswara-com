@@ -431,8 +431,8 @@ textarea{font:inherit;color:var(--text);width:100%;padding:12px;border-radius:8p
         <div id="hx-pairs" class="stack" style="gap:8px"></div>
       </div>
       <div class="card stack" style="gap:10px">
-        <div class="thead" style="flex-wrap:wrap"><h2>4. Calls</h2><button type="button" class="btn" id="hx-refresh">Refresh</button></div>
-        <div class="hint14">Test calls and, once live, calls of real bookings. Both voices are recorded and kept for 30 days. A recording appears a little after the call ends; press Refresh.</div>
+        <div class="thead" style="flex-wrap:wrap"><h2>4. Test calls</h2><button type="button" class="btn" id="hx-refresh">Refresh</button></div>
+        <div class="hint14">Only calls between your test pairs are listed here. Calls of real bookings and their recordings are in the Hamara Service admin panel (All Bookings), nowhere else. Both voices are recorded and kept for 30 days. A recording appears a little after the call ends; press Refresh.</div>
         <div class="scroll"><table style="min-width:820px">
           <thead><tr><th scope="col">Date &amp; time</th><th scope="col">Caller</th><th scope="col">Provider</th><th scope="col">Customer</th><th scope="col">Note</th><th scope="col">Result</th><th scope="col">Duration</th><th scope="col">Recording</th><th scope="col">Delete</th></tr></thead>
           <tbody id="hx-log"></tbody>

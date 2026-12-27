@@ -778,7 +778,8 @@ function hsx_url(string $step, array $q = []): string {
 }
 function hsx_view(): array {
     $d = hsx_data(); $log = [];
-    foreach (array_reverse(array_slice($d['log'], -60)) as $l) $log[] = ['id' => (string)($l['id'] ?? ''), 'at' => (int)($l['at'] ?? 0), 'who' => (string)($l['who'] ?? ''), 'prov' => (string)($l['prov'] ?? ''), 'cust' => (string)($l['cust'] ?? ''),
+    // Only test calls are listed here. Calls of real bookings, and their recordings, are shown in the Hamara Service admin panel alone.
+    foreach (array_slice(array_reverse(array_values(array_filter($d['log'], fn($l) => ($l['bk'] ?? '') === ''))), 0, 60) as $l) $log[] = ['id' => (string)($l['id'] ?? ''), 'at' => (int)($l['at'] ?? 0), 'who' => (string)($l['who'] ?? ''), 'prov' => (string)($l['prov'] ?? ''), 'cust' => (string)($l['cust'] ?? ''),
         'note' => (string)($l['note'] ?? ''), 'status' => (string)($l['status'] ?? ''), 'secs' => (int)($l['secs'] ?? 0), 'rec' => (int)($l['rec'] ?? 0), 'bk' => (string)($l['bk'] ?? '')];
     return ['on' => !empty($d['on']), 'pairs' => array_reverse($d['pairs']), 'log' => $log, 'code' => hsx_code()];
 }
