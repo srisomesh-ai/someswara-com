@@ -699,19 +699,65 @@ const HSX_SAY = [
     'noans_hi' => ['hi', 'वे call नहीं उठा रहे हैं. कृपया थोड़ी देर बाद फिर कोशिश करें.'],
     'noans_en' => ['en', 'They are not answering. Please try again after some time.'],
 ];
+// LIVE: Hamara Service itself knows who is on a running booking. On each call this dashboard asks it (HSX_API) who the
+// caller may reach; the admin switches that on in the Hamara Service admin panel (off by default). The two share a
+// connection code, shown on the dashboard page and pasted into the admin panel; it is never in the code or in a link.
+const HSX_API = 'https://hamaraservice.com/api/mask.php';
 function hsx_data(): array {
     $d = read_json('hsmask.json', []);
     if (!is_array($d)) $d = [];
-    return $d + ['on' => false, 'pairs' => [], 'log' => []];
+    return $d + ['on' => false, 'pairs' => [], 'log' => [], 'code' => '', 'live_off_until' => 0];
 }
-// Who a caller should reach: the newest pair that holds their number. null when they are in no pair.
+function hsx_code(): string {   // made once, the first time it is needed
+    $d = hsx_data();
+    if (!preg_match('~^[a-f0-9]{40}$~', (string)$d['code'])) { $d['code'] = bin2hex(random_bytes(20)); write_json('hsmask.json', $d); }
+    return (string)$d['code'];
+}
+// Asks Hamara Service which running bookings this caller is on. Returns the list (empty when none, when the admin has
+// it switched off, or when Hamara Service did not answer). "Off" is remembered for a minute so other calls are not slowed.
+function hsx_live(string $from): array {
+    static $seen = [];
+    if (isset($seen[$from])) return $seen[$from];
+    $d = hsx_data();
+    if (time() < (int)$d['live_off_until']) return $seen[$from] = [];
+    $ch = curl_init(HSX_API . '?action=lookup');
+    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => http_build_query(['from' => $from]), CURLOPT_HTTPHEADER => ['X-HS-Mask: ' . hsx_code()],
+        CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 2, CURLOPT_TIMEOUT => 2]);
+    $res = curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+    $j = is_string($res) ? json_decode($res, true) : null;
+    if (is_array($j) && isset($j['data']) && is_array($j['data'])) $j = $j['data'];   // Hamara Service wraps its answers in {success, data}
+    if ($code !== 200 || !is_array($j) || empty($j['on'])) {
+        $d = hsx_data(); $d['live_off_until'] = time() + 60; write_json('hsmask.json', $d);   // off, the code is not accepted, or no answer
+        return $seen[$from] = [];
+    }
+    $out = [];
+    foreach ((array)($j['pairs'] ?? []) as $p) {
+        $pv = phone_digits($p['prov'] ?? ''); $cu = phone_digits($p['cust'] ?? '');
+        if (!preg_match('~^[6-9]\d{9}$~', $pv) || !preg_match('~^[6-9]\d{9}$~', $cu) || $pv === $cu) continue;
+        $out[] = ['bk' => clean_line((string)($p['bk'] ?? ''), 40), 'prov' => $pv, 'cust' => $cu, 'who' => ($p['who'] ?? '') === 'provider' ? 'provider' : 'customer',
+            'tap' => (int)($p['tap'] ?? 0), 'note' => clean_line((string)($p['note'] ?? ''), 80)];
+    }
+    return $seen[$from] = $out;
+}
+// Who a caller should reach. A test pair (typed on the dashboard, test switched on) wins. Otherwise the caller's running
+// bookings: the one whose other side called this caller most recently (so a call back returns the missed call), or
+// where this caller last tapped Call in the app, whichever is newer; with neither, the newest booking.
 function hsx_find(string $from): ?array {
     if (!preg_match('~^[6-9]\d{9}$~', $from)) return null;
-    foreach (array_reverse(hsx_data()['pairs']) as $p) {
+    $d = hsx_data();
+    if (!empty($d['on'])) foreach (array_reverse($d['pairs']) as $p) {
         if (($p['prov'] ?? '') === $from) return ['who' => 'provider', 'to' => (string)$p['cust'], 'pair' => $p];
         if (($p['cust'] ?? '') === $from) return ['who' => 'customer', 'to' => (string)$p['prov'], 'pair' => $p];
     }
-    return null;
+    $live = hsx_live($from);
+    if (!$live) return null;
+    $best = null; $bestAt = -1;
+    foreach ($live as $i => $p) {
+        $at = $p['tap'];
+        foreach ($d['log'] as $l) if (($l['bk'] ?? '') === $p['bk'] && ($l['who'] ?? '') !== $p['who'] && (int)($l['at'] ?? 0) > $at) $at = (int)$l['at'];
+        if ($at > $bestAt) { $bestAt = $at; $best = $p; }   // equal (nothing known): the first, which is the newest booking
+    }
+    return ['who' => $best['who'], 'to' => $best['who'] === 'provider' ? $best['cust'] : $best['prov'], 'pair' => ['prov' => $best['prov'], 'cust' => $best['cust'], 'note' => $best['note'], 'bk' => $best['bk']]];
 }
 function hsx_file(string $id, bool $make = false): ?array {
     if (!isset(HSX_SAY[$id])) return null;
@@ -733,8 +779,8 @@ function hsx_url(string $step, array $q = []): string {
 function hsx_view(): array {
     $d = hsx_data(); $log = [];
     foreach (array_reverse(array_slice($d['log'], -60)) as $l) $log[] = ['id' => (string)($l['id'] ?? ''), 'at' => (int)($l['at'] ?? 0), 'who' => (string)($l['who'] ?? ''), 'prov' => (string)($l['prov'] ?? ''), 'cust' => (string)($l['cust'] ?? ''),
-        'note' => (string)($l['note'] ?? ''), 'status' => (string)($l['status'] ?? ''), 'secs' => (int)($l['secs'] ?? 0), 'rec' => (int)($l['rec'] ?? 0)];
-    return ['on' => !empty($d['on']), 'pairs' => array_reverse($d['pairs']), 'log' => $log];
+        'note' => (string)($l['note'] ?? ''), 'status' => (string)($l['status'] ?? ''), 'secs' => (int)($l['secs'] ?? 0), 'rec' => (int)($l['rec'] ?? 0), 'bk' => (string)($l['bk'] ?? '')];
+    return ['on' => !empty($d['on']), 'pairs' => array_reverse($d['pairs']), 'log' => $log, 'code' => hsx_code()];
 }
 
 // ---------- Hamara Service: call menu ----------

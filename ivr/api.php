@@ -71,6 +71,32 @@ if ($action === 'rec_check') {
 // A real phone call has reached the live call server. The secret key in the address Exotel was given is the pass.
 if ($action === 'out_tick') out(['said' => out_tick()]);
 
+// Hamara Service's admin panel asks for the calls of its bookings, one recording, or deletes a call. The pass is the
+// connection code (sent in a header, over https).
+if (in_array($action, ['hsx_list', 'hsx_rec_get', 'hsx_remove_call'], true)) {
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') fail('Bad request.', 400);
+    $got = (string)($_SERVER['HTTP_X_HS_MASK'] ?? '');
+    if (strlen($got) !== 40 || !hash_equals(hsx_code(), $got)) fail('Bad code.', 403);
+    $id = preg_replace('~[^a-f0-9]~', '', (string)($_POST['id'] ?? ''));
+    if ($action === 'hsx_rec_get') {
+        $f = DATA_DIR . "/hsrec/$id.mp3";
+        if ($id === '' || !is_file($f)) fail('This recording is not here any more.', 404);
+        header('Content-Type: audio/mpeg'); header('Content-Length: ' . filesize($f));
+        readfile($f); exit;
+    }
+    $d = hsx_data();
+    if ($action === 'hsx_remove_call') {
+        if ($id === '') fail('Which call?');
+        $d['log'] = array_values(array_filter($d['log'], fn($l) => ($l['id'] ?? '') !== $id));
+        write_json('hsmask.json', $d);
+        @unlink(DATA_DIR . "/hsrec/$id.mp3");
+        out(['ok' => true]);
+    }
+    $rows = [];   // only calls that belong to a booking (test calls stay on this dashboard)
+    foreach (array_reverse($d['log']) as $l) if (($l['bk'] ?? '') !== '') $rows[] = ['id' => (string)$l['id'], 'bk' => (string)$l['bk'], 'at' => (int)($l['at'] ?? 0), 'who' => (string)($l['who'] ?? ''),
+        'status' => (string)($l['status'] ?? ''), 'secs' => (int)($l['secs'] ?? 0), 'rec' => (int)($l['rec'] ?? 0)];
+    out(['ok' => true, 'calls' => $rows]);
+}
 // Hamara Service masked calls (test): one step of a call between a customer and a provider, asked for by Vobiz.
 if ($action === 'hsx') {
     $hk = (string)(hs()['phone_key'] ?? '');
@@ -93,11 +119,11 @@ if ($action === 'hsx') {
     if ($step === 'call') {
         $from = phone_digits($_GET['from'] ?? ''); $to = phone_digits($_GET['to'] ?? '');
         $m = hsx_find($from);
-        if (!$m || empty(hsx_data()['on'])) $send('<Hangup/>');
+        if (!$m) $send('<Hangup/>');
         $id = bin2hex(random_bytes(6)); $w = $m['who'] === 'customer' ? 'to_prov' : 'to_cust';
         $d = hsx_data();
-        $d['log'][] = ['id' => $id, 'at' => time(), 'who' => $m['who'], 'prov' => (string)$m['pair']['prov'], 'cust' => (string)$m['pair']['cust'], 'note' => (string)($m['pair']['note'] ?? ''), 'status' => 'connecting', 'call' => clean_line((string)($_GET['call'] ?? ''), 80)];
-        $d['log'] = array_slice($d['log'], -300);
+        $d['log'][] = ['id' => $id, 'at' => time(), 'who' => $m['who'], 'prov' => (string)$m['pair']['prov'], 'cust' => (string)$m['pair']['cust'], 'note' => (string)($m['pair']['note'] ?? ''), 'bk' => (string)($m['pair']['bk'] ?? ''), 'status' => 'connecting', 'call' => clean_line((string)($_GET['call'] ?? ''), 80)];
+        $d['log'] = array_slice($d['log'], -1500);
         write_json('hsmask.json', $d);
         foreach (['welcome', 'tag', $w . '_hi', $w . '_en', 'noans_hi', 'noans_en'] as $mk) hsx_file($mk, true);   // made once, the first time they are needed
         $send('<Record recordSession="true" maxLength="1800" playBeep="false" fileFormat="mp3" redirect="false" callbackUrl="' . $x(hsx_url('rec', ['id' => $id])) . '" callbackMethod="POST"/>'
@@ -221,8 +247,8 @@ if ($action === 'mask_find') {
     $hk = (string)(hs()['phone_key'] ?? '');
     if ($hk !== '' && hash_equals($hk, (string)($_POST['key'] ?? ''))) {
         // Masked calls test: a caller who is in a pair skips the menu and rings the other number of the pair.
-        $hx = !empty(hsx_data()['on']);
-        if ($hx && hsx_find(phone_digits($_POST['from'] ?? ''))) out(['to' => '', 'any' => true, 'menu' => hsx_url('call', ['from' => phone_digits($_POST['from'] ?? ''), 'to' => phone_digits($_POST['to'] ?? ''), 'call' => clean_line((string)($_POST['call'] ?? ''), 80)])]);
+        $hx = true;   // a test pair, or (live) a running booking in Hamara Service: hsx_find asks both
+        if (hsx_find(phone_digits($_POST['from'] ?? ''))) out(['to' => '', 'any' => true, 'menu' => hsx_url('call', ['from' => phone_digits($_POST['from'] ?? ''), 'to' => phone_digits($_POST['to'] ?? ''), 'call' => clean_line((string)($_POST['call'] ?? ''), 80)])]);
         if (empty(hsm_data()['on'])) out(['to' => '', 'any' => $hx]);
         out(['to' => '', 'any' => true, 'menu' => hsm_url('1', ['from' => phone_digits($_POST['from'] ?? ''), 'to' => phone_digits($_POST['to'] ?? ''), 'call' => clean_line((string)($_POST['call'] ?? ''), 80)])]);
     }

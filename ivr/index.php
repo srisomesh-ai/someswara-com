@@ -411,6 +411,11 @@ textarea{font:inherit;color:var(--text);width:100%;padding:12px;border-radius:8p
         <div class="hint14">On: a call to the Hamara Service line from a number in a pair below skips the menu and rings the other number of that pair. Both phones show only the line's number. Everyone else gets the menu or her, as now. After turning on or off, allow one minute before testing.</div>
         <div class="inline"><button type="button" class="btn-save" id="hx-on">Turn on</button><button type="button" class="btn" id="hx-off">Turn off</button></div>
       </div>
+      <div class="card stack" style="gap:10px">
+        <h2>Connection code (for going live)</h2>
+        <div class="hint14">For real bookings, masking is switched on in the <b>Hamara Service admin panel</b> (Masked calls), not here. Paste this code there once, so the two can talk to each other. Keep it private.</div>
+        <div class="inline"><input id="hx-code" type="password" readonly style="flex:1 1 260px;font-family:monospace" aria-label="Connection code"><button type="button" class="btn" id="hx-code-show">Show</button><button type="button" class="btn" id="hx-code-copy">Copy</button></div>
+      </div>
       <form class="card stack" id="hx-form" style="gap:14px">
         <h2>2. Add a test pair</h2>
         <div class="hint14">Use two phones you have with you. Do not use the phone that Customer Care (83411 66708) forwards from.</div>
@@ -426,8 +431,8 @@ textarea{font:inherit;color:var(--text);width:100%;padding:12px;border-radius:8p
         <div id="hx-pairs" class="stack" style="gap:8px"></div>
       </div>
       <div class="card stack" style="gap:10px">
-        <div class="thead" style="flex-wrap:wrap"><h2>4. Test calls</h2><button type="button" class="btn" id="hx-refresh">Refresh</button></div>
-        <div class="hint14">Both voices are recorded and kept for 30 days. A recording appears a little after the call ends; press Refresh.</div>
+        <div class="thead" style="flex-wrap:wrap"><h2>4. Calls</h2><button type="button" class="btn" id="hx-refresh">Refresh</button></div>
+        <div class="hint14">Test calls and, once live, calls of real bookings. Both voices are recorded and kept for 30 days. A recording appears a little after the call ends; press Refresh.</div>
         <div class="scroll"><table style="min-width:820px">
           <thead><tr><th scope="col">Date &amp; time</th><th scope="col">Caller</th><th scope="col">Provider</th><th scope="col">Customer</th><th scope="col">Note</th><th scope="col">Result</th><th scope="col">Duration</th><th scope="col">Recording</th><th scope="col">Delete</th></tr></thead>
           <tbody id="hx-log"></tbody>
@@ -1386,6 +1391,7 @@ function renderAreas(d) {
 function renderHsx(d) {
   const n10 = (n) => String(n || '').replace(/^(\d{5})(\d{5})$/, '$1 $2');
   $('hx-state').textContent = d.on ? 'On' : 'Off'; $('hx-state').className = 'pill' + (d.on ? ' good' : '');
+  $('hx-code').value = d.code || '';
   const pb = $('hx-pairs'); pb.textContent = '';
   if (!d.pairs.length) pb.appendChild(el('div', 'hint14', 'No pairs yet. Add one above.'));
   d.pairs.forEach((p) => {
@@ -1403,7 +1409,7 @@ function renderHsx(d) {
     const tr = document.createElement('tr');
     cell(tr, new Date(l.at * 1000).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }));
     cell(tr, l.who === 'provider' ? 'Provider' : 'Customer');
-    cell(tr, n10(l.prov)); cell(tr, n10(l.cust)); cell(tr, l.note || '–');
+    cell(tr, n10(l.prov)); cell(tr, n10(l.cust)); cell(tr, (l.bk ? 'Booking ' + l.bk + (l.note ? ' · ' : '') : '') + (l.note || (l.bk ? '' : '–')));
     const res = said[l.status] || l.status || '–';
     const pill = document.createElement('span'); pill.className = 'pill' + (res === 'Talked' ? ' good' : (res === 'Connecting' ? '' : ' bad')); pill.textContent = res;
     cell(tr).appendChild(pill);
@@ -1431,6 +1437,8 @@ async function loadHsx() { try { renderHsx(await api('hsx_get')); } catch (err) 
 $('hx-on').addEventListener('click', async () => { try { renderHsx(await api('hsx_save', { on: 1 })); toast('Masked calls test is on.'); } catch (err) { toast(err.message); } });
 $('hx-off').addEventListener('click', async () => { try { renderHsx(await api('hsx_save', { on: '' })); toast('Masked calls test is off.'); } catch (err) { toast(err.message); } });
 $('hx-refresh').addEventListener('click', loadHsx);
+$('hx-code-show').addEventListener('click', () => { const i = $('hx-code'); i.type = i.type === 'password' ? 'text' : 'password'; $('hx-code-show').textContent = i.type === 'password' ? 'Show' : 'Hide'; });
+$('hx-code-copy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('hx-code').value); toast('Code copied.'); } catch (e) { toast('Press Show, then copy it by hand.'); } });
 $('hx-form').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   try { renderHsx(await api('hsx_add', { prov: $('hx-prov').value, cust: $('hx-cust').value, note: $('hx-note').value })); $('hx-prov').value = ''; $('hx-cust').value = ''; $('hx-note').value = ''; toast('Pair added.'); } catch (err) { toast(err.message); }
