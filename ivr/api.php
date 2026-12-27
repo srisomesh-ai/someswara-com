@@ -88,7 +88,8 @@ if ($action === 'hsx') {
     $in = array_change_key_case($_POST + $_GET, CASE_LOWER);
     $id = preg_replace('~[^a-f0-9]~', '', (string)($_GET['id'] ?? ''));
     $set = function (string $id, array $change) { $d = hsx_data(); foreach ($d['log'] as &$l) if (($l['id'] ?? '') === $id) $l = $change + $l; unset($l); write_json('hsmask.json', $d); };
-    if ($step === 'music') { $w = ($_GET['w'] ?? '') === 'to_cust' ? 'to_cust' : 'to_prov'; $send(str_repeat($play($w) . $play('music'), 2)); }
+    // While the other phone rings: welcome (English), tag line (Hindi), "connecting" in Hindi then English, then music.
+    if ($step === 'music') { $w = ($_GET['w'] ?? '') === 'to_cust' ? 'to_cust' : 'to_prov'; $send($play('welcome') . $play('tag') . $play($w . '_hi') . $play($w . '_en') . $play('music') . $play('music')); }
     if ($step === 'call') {
         $from = phone_digits($_GET['from'] ?? ''); $to = phone_digits($_GET['to'] ?? '');
         $m = hsx_find($from);
@@ -98,15 +99,15 @@ if ($action === 'hsx') {
         $d['log'][] = ['id' => $id, 'at' => time(), 'who' => $m['who'], 'prov' => (string)$m['pair']['prov'], 'cust' => (string)$m['pair']['cust'], 'note' => (string)($m['pair']['note'] ?? ''), 'status' => 'connecting', 'call' => clean_line((string)($_GET['call'] ?? ''), 80)];
         $d['log'] = array_slice($d['log'], -300);
         write_json('hsmask.json', $d);
-        hsx_file($w, true); hsx_file('noans', true);   // made once, the first time they are needed
+        foreach (['welcome', 'tag', $w . '_hi', $w . '_en', 'noans_hi', 'noans_en'] as $mk) hsx_file($mk, true);   // made once, the first time they are needed
         $send('<Record recordSession="true" maxLength="1800" playBeep="false" fileFormat="mp3" redirect="false" callbackUrl="' . $x(hsx_url('rec', ['id' => $id])) . '" callbackMethod="POST"/>'
-            . '<Dial callerId="' . $x($to !== '' ? '+91' . $to : OUT_FROM) . '" timeout="40" timeLimit="1800"' . (hsx_file($w) ? ' dialMusic="' . $x(hsx_url('music', ['w' => $w])) . '"' : '')
+            . '<Dial callerId="' . $x($to !== '' ? '+91' . $to : OUT_FROM) . '" timeout="40" timeLimit="1800"' . (hsx_file($w . '_hi') ? ' dialMusic="' . $x(hsx_url('music', ['w' => $w])) . '"' : '')
             . ' action="' . $x(hsx_url('done', ['id' => $id])) . '" method="POST" redirect="true"><Number>+91' . $m['to'] . '</Number></Dial><Hangup/>');
     }
     if ($step === 'done') {   // the other phone stopped ringing, or the talk is over
         $st = strtolower(clean_line((string)($in['dialstatus'] ?? ''), 20)) ?: 'ended';
         if ($id !== '') $set($id, ['status' => $st]);
-        $send(($st === 'completed' ? '' : $play('noans')) . '<Hangup/>');
+        $send(($st === 'completed' ? '' : $play('noans_hi') . $play('noans_en')) . '<Hangup/>');
     }
     if ($step === 'rec') {   // Vobiz says the recording is ready: copy it here (kept 30 days)
         $url = (string)($in['recordurl'] ?? ($in['recordfile'] ?? ''));
@@ -1002,6 +1003,7 @@ case 'hsx_get':
 case 'hsx_save': {   // masked calls test on or off
     $on = !empty($_POST['on']);
     if ($on && (string)(hs()['phone_key'] ?? '') === '') fail('First set up the Hamara Service phone line on the Phone line page.');
+    if ($on) { @set_time_limit(120); foreach (HSX_SAY as $mk => $x0) hsx_file($mk, true); }   // her voice for every sentence, so the first call does not wait
     $d = hsx_data(); $d['on'] = $on; write_json('hsmask.json', $d);
     out(hsx_view());
 }

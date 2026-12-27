@@ -688,10 +688,16 @@ function hs_set(array $change): void { $s = settings(); $s['hs'] = $change + (ar
 // Pairs are typed by the owner on the dashboard (Hamara Service > Masked calls test). A call to the Hamara Service line
 // from a number in a pair skips the menu and rings the other number of the pair; both see only the line's number.
 // Nothing in the Hamara Service app or website uses this yet.
+// Every sentence of a masked call: [language it is spoken in, words]. Made once, in her voice, and kept as files.
 const HSX_SAY = [
-    'to_prov' => 'మిమ్మల్ని మీ service provider కి connect చేస్తున్నాము. దయచేసి line లో ఉండండి.',   // heard by the customer
-    'to_cust' => 'మిమ్మల్ని customer కి connect చేస్తున్నాము. దయచేసి line లో ఉండండి.',                // heard by the provider
-    'noans' => 'వారు call తీయడం లేదు. దయచేసి కొద్దిసేపటి తర్వాత మళ్ళీ ప్రయత్నించండి.',
+    'welcome' => ['en', 'Welcome to Hamara Service.'],
+    'tag' => ['hi', 'हर घर के लिए, हर ज़रूरत के लिए.'],   // the tag line "For every home, every need", in Hindi
+    'to_prov_hi' => ['hi', 'हम आपको आपके service provider से connect कर रहे हैं. कृपया line पर बने रहें.'],   // heard by the customer
+    'to_prov_en' => ['en', 'We are connecting you to your service provider. Please stay on the line.'],
+    'to_cust_hi' => ['hi', 'हम आपको आपके customer से connect कर रहे हैं. कृपया line पर बने रहें.'],           // heard by the provider
+    'to_cust_en' => ['en', 'We are connecting you to your customer. Please stay on the line.'],
+    'noans_hi' => ['hi', 'वे call नहीं उठा रहे हैं. कृपया थोड़ी देर बाद फिर कोशिश करें.'],
+    'noans_en' => ['en', 'They are not answering. Please try again after some time.'],
 ];
 function hsx_data(): array {
     $d = read_json('hsmask.json', []);
@@ -709,11 +715,12 @@ function hsx_find(string $from): ?array {
 }
 function hsx_file(string $id, bool $make = false): ?array {
     if (!isset(HSX_SAY[$id])) return null;
-    $voice = HS_FAST['te'] ?? HS_VOICE;
-    $base = DATA_DIR . '/hsx_' . $id . '_' . substr(md5(HSX_SAY[$id] . '|' . $voice), 0, 10);
+    [$lang, $say] = HSX_SAY[$id];
+    $voice = HS_FAST[$lang] ?? HS_VOICE;
+    $base = DATA_DIR . '/hsx_' . $id . '_' . substr(md5($say . '|' . $voice), 0, 10);
     foreach (['mp3' => 'audio/mpeg', 'wav' => 'audio/wav'] as $ext => $mime) if (is_file("$base.$ext")) return ['path' => "$base.$ext", 'mime' => $mime, 'ext' => $ext];
     if (!$make || sarvam_key() === '') return null;
-    $t = sarvam_tts(HSX_SAY[$id], $voice, 'te', HS_LANGS['te']['code'], 1.0);
+    $t = sarvam_tts($say, $voice, $lang, HS_LANGS[$lang]['code'], 1.0);
     $bin = isset($t['audio']) ? base64_decode((string)$t['audio'], true) : false;
     if ($bin === false || strlen($bin) < 1000) return null;
     $ext = substr($bin, 0, 4) === 'RIFF' ? 'wav' : 'mp3';
