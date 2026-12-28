@@ -727,7 +727,9 @@ function hsx_live(string $from): array {
     $j = is_string($res) ? json_decode($res, true) : null;
     if (is_array($j) && isset($j['data']) && is_array($j['data'])) $j = $j['data'];   // Hamara Service wraps its answers in {success, data}
     if ($code !== 200 || !is_array($j) || empty($j['on'])) {
-        $d = hsx_data(); $d['live_off_until'] = time() + 60; write_json('hsmask.json', $d);   // off, the code is not accepted, or no answer
+        // Switched off there: not asked again for a minute. No answer or a refused code: tried again after 10 seconds,
+        // so one slow answer does not block the callers that follow.
+        $d = hsx_data(); $d['live_off_until'] = time() + ($code === 200 && is_array($j) ? 60 : 10); write_json('hsmask.json', $d);
         return $seen[$from] = [];
     }
     $out = [];
@@ -1563,7 +1565,7 @@ function gps_result_text(array $r, string $why = '', bool $ver = false): string 
 
 // ---------- after a phone call ----------
 // TaskManager entry point that creates one unassigned task (ai-call-task.php in the TaskManager project).
-const LIVE_VERSION = 54;   // must match VERSION in live/server.js; the dashboard warns when the VPS runs an older copy
+const LIVE_VERSION = 55;   // must match VERSION in live/server.js; the dashboard warns when the VPS runs an older copy
 const REC_URL = 'https://call.someswara.com/rec';   // where the call server serves a recording, with a short-lived pass
 const TASK_URL = 'https://salmon-goldfish-110661.hostingersite.com/ai-call-task.php';
 

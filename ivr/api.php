@@ -71,6 +71,18 @@ if ($action === 'rec_check') {
 // A real phone call has reached the live call server. The secret key in the address Exotel was given is the pass.
 if ($action === 'out_tick') out(['said' => out_tick()]);
 
+// The call server asks for a call to be ended for certain (after the "our team will call you back" message to a caller
+// who is not answered): closing its own side alone left the caller on a silent line.
+if ($action === 'call_end') {
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') fail('Bad request.', 400);
+    $k = (string)($_POST['key'] ?? ''); $ok = false;
+    foreach ([(string)(settings()['phone_key'] ?? ''), (string)(hs()['phone_key'] ?? '')] as $have) if ($have !== '' && hash_equals($have, $k)) $ok = true;
+    if (!$ok) fail('Bad key.', 403);
+    $call = clean_line((string)($_POST['call'] ?? ''), 80);
+    if (!preg_match('~^[A-Za-z0-9-]{8,80}$~', $call)) fail('Which call?');
+    $code = vobiz_api('DELETE', '/Call/' . rawurlencode($call) . '/');
+    out(['ok' => $code >= 200 && $code < 300, 'code' => $code]);
+}
 // Hamara Service's admin panel asks for the calls of its bookings, one recording, or deletes a call. The pass is the
 // connection code (sent in a header, over https).
 if (in_array($action, ['hsx_list', 'hsx_rec_get', 'hsx_remove_call'], true)) {

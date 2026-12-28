@@ -16,7 +16,7 @@ const { WebSocketServer, WebSocket } = require('ws');
 
 // Goes up by one whenever this file changes. The dashboard compares it with LIVE_VERSION in lib.php and tells the
 // owner when the copy running on the VPS is older than the website, so a forgotten installer run is noticed.
-const VERSION = 54;
+const VERSION = 55;
 const PORT = +(process.env.PORT || 8790);
 const IVR_API = process.env.IVR_API || 'https://someswara.com/ivr/api.php';
 const S_HTTP = process.env.SARVAM_HTTP || 'https://api.sarvam.ai';
@@ -1352,7 +1352,13 @@ function vobizCall(ws, key, q) {
       if (ws.readyState !== WebSocket.OPEN) { endState(S); return; }
       if (cfg.allowed) { openStt(S); recStart(S); }
       greet(S);
-      if (!cfg.allowed) S.replying.then(() => setTimeout(() => ws.close(), Math.max(0, S.playUntil - Date.now()) + 800));
+      // A caller she does not answer hears one sentence, then the call is ended: her side is closed and Vobiz is told
+      // to hang up, because closing her side alone left the caller on a silent line.
+      if (!cfg.allowed) S.replying.then(() => setTimeout(() => {
+        ws.close();
+        const uuid = String(st.callId || q.call || '');
+        if (uuid) ivr('call_end', { key, call: uuid }, 8000).then((r) => { if (!r.ok) log('the call could not be ended through Vobiz, code', r.code); }).catch((e) => log('the call could not be ended through Vobiz:', e.message));
+      }, Math.max(0, S.playUntil - Date.now()) + 800));
     } else if (m.event === 'media' && S && S.cfg.allowed && !S.closed) {
       const raw = Buffer.from((m.media && m.media.payload) || '', 'base64'), pcm = mulaw ? mulawToPcm(raw) : raw;
       recCaller(S, pcm);
